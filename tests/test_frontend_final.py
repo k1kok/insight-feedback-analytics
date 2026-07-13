@@ -90,6 +90,7 @@ class FrontendFinalTests(unittest.TestCase):
             "WHATSAPP_ACCESS_TOKEN",
             "META_APP_SECRET",
             "SMTP_PASSWORD",
+            "BREVO_API_KEY",
             "GEMINI_API_KEY",
             "sb_secret_",
         )
@@ -211,6 +212,67 @@ class FrontendFinalTests(unittest.TestCase):
         self.assertFalse(dados["emailInvalido"])
         self.assertTrue(dados["cnpjValido"])
         self.assertFalse(dados["cnpjInvalido"])
+
+    def test_cadastro_bloqueia_submit_duplicado_e_encerra_loading_no_erro(self):
+        arquivo = json.dumps(str(FRONTEND / "js" / "auth.js"))
+        codigo = f'''
+          const fs = require("fs"), vm = require("vm");
+          const elementos = {{
+            cadastroConfirmacaoEtapa: {{hidden:true}},
+            cadastroNome: {{value:"Pessoa Teste"}},
+            cadastroEmail: {{value:"pessoa@example.com"}},
+            cadastroSenha: {{value:"SenhaSegura123!"}},
+            cadastroCargo: {{value:"Atendente"}},
+            cadastroCnpj: {{value:"12.345.678/0001-99"}},
+            cadastroToken: {{value:"TOKEN-CORRETO"}},
+            cadastroFuncionarioBtn: {{disabled:false,textContent:"Enviar codigo"}}
+          }};
+          let rejeitar, chamadas = 0, mensagem = "";
+          const contexto = {{
+            document: {{getElementById:(id)=>elementos[id] || null}},
+            toast: (texto)=>{{mensagem=texto;}},
+            cadastrarFuncionarioApi: ()=>{{
+              chamadas += 1;
+              return new Promise((_resolve,reject)=>{{rejeitar=reject;}});
+            }}
+          }};
+          contexto.window = contexto;
+          vm.createContext(contexto);
+          vm.runInContext(fs.readFileSync({arquivo}, "utf8"), contexto);
+          (async()=>{{
+            const primeira = contexto.cadastrarFuncionario();
+            const segunda = contexto.cadastrarFuncionario();
+            const bloqueadoDurante = elementos.cadastroFuncionarioBtn.disabled;
+            rejeitar(new Error("Falha controlada"));
+            await Promise.allSettled([primeira, segunda]);
+            console.log(JSON.stringify({{
+              chamadas,
+              bloqueadoDurante,
+              loadingEncerrado: !elementos.cadastroFuncionarioBtn.disabled,
+              textoBotao: elementos.cadastroFuncionarioBtn.textContent,
+              mensagem
+            }}));
+          }})();
+        '''
+        dados = json.loads(executar_node(codigo))
+        self.assertEqual(dados["chamadas"], 1)
+        self.assertTrue(dados["bloqueadoDurante"])
+        self.assertTrue(dados["loadingEncerrado"])
+        self.assertEqual(dados["textoBotao"], "Enviar codigo")
+        self.assertEqual(dados["mensagem"], "Falha controlada")
+
+    def test_reenvio_de_codigo_tem_rota_interface_e_timeout_proprio(self):
+        config = (FRONTEND / "js" / "config.js").read_text(encoding="utf-8")
+        api = (FRONTEND / "js" / "api.js").read_text(encoding="utf-8")
+        auth = (FRONTEND / "js" / "auth.js").read_text(encoding="utf-8")
+        html = (FRONTEND / "index.html").read_text(encoding="utf-8")
+        self.assertIn('reenviarCadastro: "/cadastro/reenviar"', config)
+        self.assertIn("cadastroTimeoutMs: 75000", config)
+        self.assertIn("authTimeoutMs: 75000", config)
+        self.assertIn("startupTimeoutMs: 75000", config)
+        self.assertIn("window.reenviarCodigoCadastroApi", api)
+        self.assertIn("window.reenviarCodigoCadastro", auth)
+        self.assertIn('id="cadastroReenviarCodigo"', html)
 
     def test_login_invalido_nao_entra_e_limpa_senha(self):
         arquivo = json.dumps(str(FRONTEND / "js" / "auth.js"))

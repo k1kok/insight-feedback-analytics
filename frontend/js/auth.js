@@ -11,6 +11,7 @@ async function atualizarInterfaceFuncionario() {
 }
 
 let cadastroPendente = null;
+let cadastroEmAndamento = false;
 
 function emailValido(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || "").trim());
@@ -47,6 +48,7 @@ function mostrarEtapaConfirmacaoCadastro(email, minutos = 15) {
 }
 
 window.voltarCadastroDados = function () {
+  if (cadastroEmAndamento) return;
   const etapaDados = document.getElementById("cadastroDadosEtapa");
   const etapaCodigo = document.getElementById("cadastroConfirmacaoEtapa");
   const botao = document.getElementById("cadastroFuncionarioBtn");
@@ -110,6 +112,7 @@ window.loginUsuario = async function () {
 };
 
 window.cadastrarFuncionario = async function () {
+  if (cadastroEmAndamento) return;
   const etapaConfirmacaoVisivel =
     !document.getElementById("cadastroConfirmacaoEtapa")?.hidden;
 
@@ -127,6 +130,7 @@ window.cadastrarFuncionario = async function () {
       return;
     }
 
+    cadastroEmAndamento = true;
     try {
       if (botao) {
         botao.disabled = true;
@@ -140,6 +144,7 @@ window.cadastrarFuncionario = async function () {
       const emailConfirmado = cadastroPendente.email;
       cadastroPendente = null;
       document.getElementById("cadastroFuncionarioForm")?.reset();
+      cadastroEmAndamento = false;
       window.voltarCadastroDados();
       const emailLogin = document.getElementById("emailInput");
       if (emailLogin) emailLogin.value = emailConfirmado;
@@ -148,12 +153,13 @@ window.cadastrarFuncionario = async function () {
     } catch (erro) {
       toast(erro.message || "Nao foi possivel confirmar o cadastro.", "err");
     } finally {
-    if (botao) {
-      botao.disabled = false;
-      botao.textContent = document.getElementById("cadastroConfirmacaoEtapa")?.hidden
-        ? "Enviar codigo"
-        : "Confirmar cadastro";
-    }
+      cadastroEmAndamento = false;
+      if (botao) {
+        botao.disabled = false;
+        botao.textContent = document.getElementById("cadastroConfirmacaoEtapa")?.hidden
+          ? "Enviar codigo"
+          : "Confirmar cadastro";
+      }
     }
     return;
   }
@@ -189,6 +195,7 @@ window.cadastrarFuncionario = async function () {
     return;
   }
 
+  cadastroEmAndamento = true;
   try {
     if (botao) {
       botao.disabled = true;
@@ -205,10 +212,43 @@ window.cadastrarFuncionario = async function () {
   } catch (erro) {
     toast(erro.message || "Nao foi possivel cadastrar o funcionario.", "err");
   } finally {
+    cadastroEmAndamento = false;
     if (botao) {
       botao.disabled = false;
       botao.textContent = cadastroPendente ? "Confirmar cadastro" : "Enviar codigo";
     }
+  }
+};
+
+window.reenviarCodigoCadastro = async function () {
+  if (cadastroEmAndamento) return;
+  if (!cadastroPendente) {
+    toast("Preencha os dados do cadastro novamente antes de reenviar.", "err");
+    window.voltarCadastroDados();
+    return;
+  }
+
+  const botaoReenvio = document.getElementById("cadastroReenviarCodigo");
+  const botaoCadastro = document.getElementById("cadastroFuncionarioBtn");
+  cadastroEmAndamento = true;
+  try {
+    if (botaoReenvio) {
+      botaoReenvio.setAttribute("aria-disabled", "true");
+      botaoReenvio.textContent = "Reenviando...";
+    }
+    if (botaoCadastro) botaoCadastro.disabled = true;
+    const resposta = await window.reenviarCodigoCadastroApi(cadastroPendente);
+    toast(resposta.mensagem || "Novo codigo enviado para o e-mail.");
+    document.getElementById("cadastroCodigo")?.focus();
+  } catch (erro) {
+    toast(erro.message || "Nao foi possivel reenviar o codigo.", "err");
+  } finally {
+    cadastroEmAndamento = false;
+    if (botaoReenvio) {
+      botaoReenvio.removeAttribute("aria-disabled");
+      botaoReenvio.textContent = "Reenviar codigo";
+    }
+    if (botaoCadastro) botaoCadastro.disabled = false;
   }
 };
 

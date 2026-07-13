@@ -1,14 +1,21 @@
+import time
+
+PROCESSO_INICIO = time.perf_counter()
+
 import os
 import re
 import json
 import hashlib
 import hmac
+import inspect
 import secrets
 import socket
+import threading
 import uuid
 import unicodedata
 import urllib.error
 import urllib.request
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -20,6 +27,11 @@ from fastapi.responses import PlainTextResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
 from supabase import create_client
+
+try:
+    from supabase import ClientOptions
+except ImportError:  # Compatibilidade com supabase-py 1.x usado localmente.
+    from supabase.lib.client_options import ClientOptions
 
 from services.email_service import (
     EmailInvalidoError,
@@ -105,6 +117,19 @@ SUPABASE_ANON_KEY = os.getenv("SUPABASE_ANON_KEY") or os.getenv("SUPABASE_KEY")
 SUPABASE_DB_KEY = SUPABASE_SERVICE_ROLE_KEY
 EMPRESA_ID_DEFAULT = os.getenv("EMPRESA_ID_DEFAULT") or None
 CADASTRO_CODIGO_MINUTOS = max(5, int(os.getenv("CADASTRO_CODIGO_MINUTOS", "15")))
+CADASTRO_REENVIO_INTERVALO_SEGUNDOS = max(
+    30,
+    int(os.getenv("CADASTRO_REENVIO_INTERVALO_SEGUNDOS", "60")),
+)
+CADASTRO_REENVIO_LIMITE = max(2, int(os.getenv("CADASTRO_REENVIO_LIMITE", "5")))
+CADASTRO_REENVIO_JANELA_MINUTOS = max(
+    15,
+    int(os.getenv("CADASTRO_REENVIO_JANELA_MINUTOS", "60")),
+)
+SUPABASE_TIMEOUT_SEGUNDOS = min(
+    30.0,
+    max(3.0, float(os.getenv("SUPABASE_TIMEOUT_SEGUNDOS", "10"))),
+)
 CADASTRO_CODIGO_SECRET = (
     os.getenv("CADASTRO_CODIGO_SECRET")
     or os.getenv("JWT_SECRET")
@@ -119,14 +144,33 @@ WHATSAPP_FEEDBACK_NAMESPACE = uuid.UUID("2c934a19-e81a-4b26-a2a9-dfd9617fe5f8")
 WHATSAPP_AUDIO_MIME_PREFIXES = ("audio/",)
 WHATSAPP_AUDIO_MIME_EXTRAS = {"application/ogg", "video/ogg"}
 WHATSAPP_MESSAGE_IDS_EM_PROCESSAMENTO: dict[str, datetime] = {}
+CADASTRO_LOCKS: dict[str, threading.Lock] = {}
+CADASTRO_LOCKS_GUARD = threading.Lock()
+
+
+def criar_opcoes_supabase():
+    parametros = inspect.signature(ClientOptions).parameters
+    opcoes = {
+        "postgrest_client_timeout": SUPABASE_TIMEOUT_SEGUNDOS,
+        "storage_client_timeout": int(SUPABASE_TIMEOUT_SEGUNDOS),
+    }
+    if "function_client_timeout" in parametros:
+        opcoes["function_client_timeout"] = int(SUPABASE_TIMEOUT_SEGUNDOS)
+    if "httpx_client" in parametros:
+        opcoes["httpx_client"] = httpx.Client(timeout=SUPABASE_TIMEOUT_SEGUNDOS)
+    return ClientOptions(**opcoes)
 
 supabase = (
-    create_client(SUPABASE_URL, SUPABASE_DB_KEY)
+    create_client(SUPABASE_URL, SUPABASE_DB_KEY, options=criar_opcoes_supabase())
     if SUPABASE_URL and SUPABASE_DB_KEY
     else None
 )
 supabase_admin = (
-    create_client(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+    create_client(
+        SUPABASE_URL,
+        SUPABASE_SERVICE_ROLE_KEY,
+        options=criar_opcoes_supabase(),
+    )
     if SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY
     else None
 )
@@ -134,6 +178,34 @@ supabase_admin = (
 
 def log_insight(mensagem: str) -> None:
     print(f"[InSight] {mensagem}", flush=True)
+
+
+def duracao_ms(inicio: float) -> int:
+    return max(0, round((time.perf_counter() - inicio) * 1000))
+
+
+def mascarar_email(email: str | None) -> str:
+    texto = normalizar_email(email) if email else ""
+    if "@" not in texto:
+        return "ausente"
+    usuario, dominio = texto.split("@", 1)
+    return f"{usuario[:1] or '*'}***@{dominio}"
+
+
+def log_cadastro(etapa: str, inicio: float, *, resultado: str | None = None) -> None:
+    sufixo = f" resultado={resultado}" if resultado else ""
+    log_insight(
+        f"cadastro_funcionario etapa={etapa} duracao_ms={duracao_ms(inicio)}{sufixo}"
+    )
+
+
+@contextmanager
+def bloquear_cadastro(email: str):
+    chave = normalizar_email(email)
+    with CADASTRO_LOCKS_GUARD:
+        lock = CADASTRO_LOCKS.setdefault(chave, threading.Lock())
+    with lock:
+        yield
 
 
 def status_env(nome: str) -> str:
@@ -162,6 +234,23 @@ async def log_startup():
         if getattr(rota, "path", "").startswith(("/webhook", "/health", "/debug"))
     )
     log_insight(f"Backend iniciado. Porta configurada: {os.getenv('PORT', '8010')}.")
+    log_insight(
+        "inicializacao etapa=app_pronta "
+        f"duracao_ms={duracao_ms(PROCESSO_INICIO)} "
+        f"supabase_timeout_s={SUPABASE_TIMEOUT_SEGUNDOS:g}"
+    )
+    log_insight(
+        "cadastro_env "
+        f"SMTP_HOST={status_env('SMTP_HOST')} "
+        f"SMTP_USER={status_env('SMTP_USER')} "
+        f"SMTP_PASSWORD={status_env('SMTP_PASSWORD')} "
+        f"SMTP_FROM={status_env('SMTP_FROM')} "
+        f"SMTP_PORT={os.getenv('SMTP_PORT', '587')} "
+        f"SMTP_TIMEOUT_SEGUNDOS={os.getenv('SMTP_TIMEOUT_SEGUNDOS', '10')} "
+        f"EMAIL_TRANSPORT={os.getenv('EMAIL_TRANSPORT', 'auto')} "
+        f"BREVO_API_KEY={status_env('BREVO_API_KEY')} "
+        f"CADASTRO_CODIGO_SECRET={status_env('CADASTRO_CODIGO_SECRET')}"
+    )
     log_insight(f"Arquivo main carregado: {Path(__file__).resolve()}")
     log_insight(f"Arquivo .env carregado de: {ENV_PATH}")
     log_insight(f"Rotas de diagnostico/webhook registradas: {', '.join(rotas)}")
@@ -263,7 +352,11 @@ def criar_cliente_auth():
                 "(ou mantenha SUPABASE_KEY para compatibilidade) no backend/.env."
             ),
         )
-    return create_client(SUPABASE_URL, SUPABASE_ANON_KEY)
+    return create_client(
+        SUPABASE_URL,
+        SUPABASE_ANON_KEY,
+        options=criar_opcoes_supabase(),
+    )
 
 
 def exigir_supabase_admin():
@@ -290,7 +383,13 @@ def normalizar_cnpj(cnpj: str) -> str:
     return re.sub(r"\D", "", str(cnpj or ""))
 
 
-def validar_dados_cadastro(payload: CadastroPayload) -> tuple[dict, dict]:
+def validar_dados_cadastro(
+    payload: CadastroPayload,
+    *,
+    verificar_funcionario: bool = True,
+) -> tuple[dict, dict]:
+    inicio_total = time.perf_counter()
+    inicio = time.perf_counter()
     dados = {
         "nome": payload.nome.strip(),
         "email": normalizar_email(payload.email),
@@ -320,7 +419,9 @@ def validar_dados_cadastro(payload: CadastroPayload) -> tuple[dict, dict]:
             status_code=400,
             detail="A senha precisa ter pelo menos 8 caracteres.",
         )
+    log_cadastro("validacao_local", inicio)
 
+    inicio = time.perf_counter()
     try:
         empresa = buscar_empresa_por_cnpj(dados["cnpj"])
     except Exception as erro:
@@ -331,14 +432,28 @@ def validar_dados_cadastro(payload: CadastroPayload) -> tuple[dict, dict]:
                 "configuracao e tente novamente."
             ),
         ) from erro
+    finally:
+        log_cadastro("validar_empresa", inicio)
 
     if not empresa or str(empresa.get("token_cadastro") or "").strip() != dados["token"]:
         raise HTTPException(status_code=400, detail="CNPJ ou token de cadastro invalido.")
     if str(empresa.get("status") or "").strip().lower() != "ativa":
         raise HTTPException(status_code=403, detail="Empresa inativa.")
-    if buscar_funcionario(None, dados["email"]):
-        raise HTTPException(status_code=409, detail="E-mail ja cadastrado.")
+    if verificar_funcionario:
+        inicio = time.perf_counter()
+        try:
+            funcionario = buscar_funcionario(None, dados["email"])
+        except Exception as erro:
+            raise HTTPException(
+                status_code=500,
+                detail="Nao foi possivel consultar o cadastro do funcionario.",
+            ) from erro
+        finally:
+            log_cadastro("consultar_funcionario", inicio)
+        if funcionario:
+            raise HTTPException(status_code=409, detail="E-mail ja cadastrado.")
 
+    log_cadastro("validacao_total", inicio_total)
     return dados, empresa
 
 
@@ -363,9 +478,18 @@ def hash_codigo(email: str, codigo: str) -> str:
     ).hexdigest()
 
 
-def enviar_codigo_email(email: str, codigo: str) -> str:
+def enviar_codigo_email(
+    email: str,
+    codigo: str,
+    *,
+    idempotency_key: str | None = None,
+) -> str:
     try:
-        enviar_codigo_confirmacao(email, codigo)
+        modo = enviar_codigo_confirmacao(
+            email,
+            codigo,
+            idempotency_key=idempotency_key,
+        )
     except EmailInvalidoError as erro:
         raise HTTPException(
             status_code=400,
@@ -379,7 +503,7 @@ def enviar_codigo_email(email: str, codigo: str) -> str:
     except SMTPAuthError as erro:
         raise HTTPException(
             status_code=502,
-            detail="Nao foi possivel autenticar no SMTP. Verifique login e chave SMTP.",
+            detail="Nao foi possivel autenticar no servico de e-mail. Verifique as credenciais do Brevo.",
         ) from erro
     except EmailServiceError as erro:
         raise HTTPException(
@@ -392,10 +516,10 @@ def enviar_codigo_email(email: str, codigo: str) -> str:
             detail="Nao foi possivel enviar o e-mail de confirmacao. Verifique a configuracao SMTP.",
         ) from erro
 
-    return "smtp"
+    return modo or "smtp"
 
 
-def salvar_codigo_cadastro(email: str, codigo: str) -> None:
+def salvar_codigo_cadastro(email: str, codigo: str) -> dict:
     agora = datetime.now(timezone.utc)
     dados_codigo = {
         "email": normalizar_email(email),
@@ -405,7 +529,7 @@ def salvar_codigo_cadastro(email: str, codigo: str) -> None:
         "usado": False,
     }
     try:
-        (
+        resposta = (
             exigir_supabase_admin()
             .table("cadastro_email_codigos")
             .insert(dados_codigo)
@@ -421,18 +545,24 @@ def salvar_codigo_cadastro(email: str, codigo: str) -> None:
                 "que cria public.cadastro_email_codigos."
             ),
         ) from erro
+    registro = resposta.data[0] if resposta.data else None
+    if not registro or not registro.get("id"):
+        raise HTTPException(
+            status_code=500,
+            detail="Nao foi possivel confirmar o armazenamento seguro do codigo.",
+        )
+    return registro
 
 
-def buscar_codigo_pendente(email: str) -> dict | None:
+def buscar_codigos_confirmacao(email: str) -> list[dict]:
     try:
         resposta = (
             exigir_supabase_admin()
             .table("cadastro_email_codigos")
             .select("id,email,codigo_hash,criado_em,expira_em,usado")
             .eq("email", normalizar_email(email))
-            .eq("usado", False)
             .order("criado_em", desc=True)
-            .limit(1)
+            .limit(10)
             .execute()
         )
     except HTTPException:
@@ -442,7 +572,66 @@ def buscar_codigo_pendente(email: str) -> dict | None:
             status_code=500,
             detail="Nao foi possivel consultar o codigo de confirmacao.",
         ) from erro
-    return resposta.data[0] if resposta.data else None
+    return list(resposta.data or [])
+
+
+def buscar_codigo_pendente(email: str) -> dict | None:
+    return next(
+        (registro for registro in buscar_codigos_confirmacao(email) if not registro.get("usado")),
+        None,
+    )
+
+
+def buscar_tentativas_codigo_recentes(email: str) -> list[dict]:
+    desde = datetime.now(timezone.utc) - timedelta(
+        minutes=CADASTRO_REENVIO_JANELA_MINUTOS
+    )
+    try:
+        resposta = (
+            exigir_supabase_admin()
+            .table("cadastro_email_codigos")
+            .select("id,criado_em,usado")
+            .eq("email", normalizar_email(email))
+            .gte("criado_em", desde.isoformat())
+            .order("criado_em", desc=True)
+            .limit(CADASTRO_REENVIO_LIMITE)
+            .execute()
+        )
+    except HTTPException:
+        raise
+    except Exception as erro:
+        raise HTTPException(
+            status_code=500,
+            detail="Nao foi possivel validar o limite de envio do codigo.",
+        ) from erro
+    return list(resposta.data or [])
+
+
+def validar_limite_codigo(email: str) -> None:
+    tentativas = buscar_tentativas_codigo_recentes(email)
+    if len(tentativas) >= CADASTRO_REENVIO_LIMITE:
+        raise HTTPException(
+            status_code=429,
+            detail=(
+                "Limite de envios atingido. Aguarde "
+                f"{CADASTRO_REENVIO_JANELA_MINUTOS} minutos e tente novamente."
+            ),
+        )
+    if not tentativas:
+        return
+    criado_em = datetime.fromisoformat(
+        str(tentativas[0].get("criado_em") or "").replace("Z", "+00:00")
+    )
+    if criado_em.tzinfo is None:
+        criado_em = criado_em.replace(tzinfo=timezone.utc)
+    restante = CADASTRO_REENVIO_INTERVALO_SEGUNDOS - int(
+        (datetime.now(timezone.utc) - criado_em).total_seconds()
+    )
+    if restante > 0:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Aguarde {restante} segundos antes de solicitar outro codigo.",
+        )
 
 
 def marcar_codigo_usado(codigo_id: str) -> None:
@@ -453,6 +642,65 @@ def marcar_codigo_usado(codigo_id: str) -> None:
         .eq("id", codigo_id)
         .execute()
     )
+
+
+def invalidar_codigos_anteriores(email: str, codigo_id_atual: str) -> None:
+    (
+        exigir_supabase_admin()
+        .table("cadastro_email_codigos")
+        .update({"usado": True})
+        .eq("email", normalizar_email(email))
+        .eq("usado", False)
+        .neq("id", codigo_id_atual)
+        .execute()
+    )
+
+
+def emitir_codigo_cadastro(dados: dict) -> str:
+    inicio = time.perf_counter()
+    validar_limite_codigo(dados["email"])
+    log_cadastro("validar_limite_codigo", inicio)
+
+    codigo = gerar_codigo_cadastro()
+    inicio = time.perf_counter()
+    registro = salvar_codigo_cadastro(dados["email"], codigo)
+    log_cadastro("salvar_codigo", inicio)
+    codigo_id = str(registro["id"])
+
+    inicio = time.perf_counter()
+    try:
+        modo_envio = enviar_codigo_email(
+            dados["email"],
+            codigo,
+            idempotency_key=codigo_id,
+        )
+    except Exception:
+        try:
+            marcar_codigo_usado(codigo_id)
+        except Exception as erro_cancelamento:
+            log_insight(
+                "cadastro_funcionario etapa=cancelar_codigo_nao_enviado "
+                f"resultado=falha tipo={type(erro_cancelamento).__name__}"
+            )
+        log_cadastro("enviar_email", inicio, resultado="falha")
+        raise
+    log_cadastro("enviar_email", inicio, resultado="aceito")
+
+    inicio = time.perf_counter()
+    try:
+        invalidar_codigos_anteriores(dados["email"], codigo_id)
+    except Exception as erro:
+        try:
+            marcar_codigo_usado(codigo_id)
+        except Exception:
+            pass
+        log_cadastro("invalidar_codigos_anteriores", inicio, resultado="falha")
+        raise HTTPException(
+            status_code=500,
+            detail="O e-mail foi processado, mas o codigo nao foi ativado com seguranca. Solicite novamente.",
+        ) from erro
+    log_cadastro("invalidar_codigos_anteriores", inicio, resultado="sucesso")
+    return modo_envio
 
 
 def criar_usuario_confirmado(dados: dict, empresa: dict):
@@ -470,9 +718,10 @@ def criar_usuario_confirmado(dados: dict, empresa: dict):
             },
         })
     except Exception as erro:
+        detalhe = mensagem_erro_auth(erro, "cadastro")
         raise HTTPException(
-            status_code=400,
-            detail=mensagem_erro_auth(erro, "cadastro"),
+            status_code=409 if "ja possui uma conta" in detalhe.lower() else 400,
+            detail=detalhe,
         ) from erro
 
     user = resposta.user if resposta else None
@@ -484,35 +733,131 @@ def criar_usuario_confirmado(dados: dict, empresa: dict):
     return user
 
 
-def email_existe_no_auth(email: str) -> bool:
+def buscar_usuario_auth_por_email(email: str):
     admin = exigir_supabase_admin().auth.admin
     pagina = 1
     while pagina <= 10:
         usuarios = admin.list_users(page=pagina, per_page=1000) or []
-        if any(normalizar_email(usuario.email) == email for usuario in usuarios):
-            return True
+        usuario = next(
+            (
+                item
+                for item in usuarios
+                if normalizar_email(getattr(item, "email", "")) == normalizar_email(email)
+            ),
+            None,
+        )
+        if usuario:
+            return usuario
         if len(usuarios) < 1000:
             break
         pagina += 1
-    return False
+    return None
 
 
-def criar_registro_funcionario(user, funcionario: dict):
+def email_existe_no_auth(email: str) -> bool:
+    return buscar_usuario_auth_por_email(email) is not None
+
+
+def preparar_usuario_auth_cadastro(dados: dict, empresa: dict):
+    inicio = time.perf_counter()
     try:
-        return (
+        usuario = criar_usuario_confirmado(dados, empresa)
+        log_cadastro("supabase_auth", inicio, resultado="criado")
+        return usuario, True
+    except HTTPException as erro:
+        if erro.status_code != 409:
+            log_cadastro("supabase_auth", inicio, resultado="falha")
+            raise
+
+    usuario = buscar_usuario_auth_por_email(dados["email"])
+    if not usuario:
+        log_cadastro("supabase_auth_recuperar", inicio, resultado="nao_encontrado")
+        raise HTTPException(
+            status_code=409,
+            detail="Este e-mail ja possui uma conta, mas ela nao pode ser recuperada automaticamente.",
+        )
+
+    try:
+        resposta = exigir_supabase_admin().auth.admin.update_user_by_id(
+            str(usuario.id),
+            {
+                "password": dados["senha"],
+                "email_confirm": True,
+                "user_metadata": {
+                    "nome": dados["nome"],
+                    "cargo": dados["cargo"],
+                },
+                "app_metadata": {
+                    "empresa_id": str(empresa["id"]),
+                },
+            },
+        )
+    except Exception as erro:
+        log_cadastro("supabase_auth_recuperar", inicio, resultado="falha")
+        raise HTTPException(
+            status_code=502,
+            detail="Nao foi possivel recuperar o cadastro incompleto no Supabase Auth.",
+        ) from erro
+    usuario_atualizado = resposta.user if resposta else None
+    if not usuario_atualizado:
+        raise HTTPException(
+            status_code=502,
+            detail="O Supabase Auth nao confirmou a recuperacao do cadastro incompleto.",
+        )
+    log_cadastro("supabase_auth_recuperar", inicio, resultado="recuperado")
+    return usuario_atualizado, False
+
+
+def criar_registro_funcionario(
+    user,
+    funcionario: dict,
+    *,
+    remover_auth_em_falha: bool = True,
+) -> dict:
+    try:
+        resposta = (
             exigir_supabase_admin()
             .table("funcionarios")
             .insert(funcionario)
             .execute()
         )
+        return resposta.data[0] if resposta.data else funcionario
     except Exception as erro_funcionario:
+        try:
+            existente = buscar_funcionario(None, funcionario.get("email"))
+        except Exception:
+            existente = None
+        if existente:
+            mesmo_usuario = str(existente.get("id")) == str(funcionario.get("id"))
+            mesma_empresa = str(existente.get("empresa_id")) == str(
+                funcionario.get("empresa_id")
+            )
+            if mesmo_usuario and mesma_empresa:
+                log_insight(
+                    "cadastro_funcionario etapa=salvar_funcionario "
+                    "resultado=idempotente"
+                )
+                return existente
+            raise HTTPException(
+                status_code=409,
+                detail="Este e-mail ja esta vinculado a outro cadastro de funcionario.",
+            ) from erro_funcionario
+
+        if not remover_auth_em_falha:
+            raise HTTPException(
+                status_code=503,
+                detail=(
+                    "O cadastro incompleto foi localizado, mas o vinculo do funcionario "
+                    "nao pode ser concluido. Tente novamente em instantes."
+                ),
+            ) from erro_funcionario
+
         rollback_concluido = False
-        erro_rollback = None
         try:
             exigir_supabase_admin().auth.admin.delete_user(str(user.id))
             rollback_concluido = True
-        except Exception as erro:
-            erro_rollback = erro
+        except Exception:
+            pass
 
         if rollback_concluido:
             detalhe = (
@@ -521,16 +866,15 @@ def criar_registro_funcionario(user, funcionario: dict):
                 "tente novamente."
             )
         else:
-            print(
-                "[InSight] ERRO CRITICO: falha ao criar funcionario e ao remover "
-                f"usuario Auth {user.id}. Erro do rollback: {erro_rollback}",
-                flush=True,
+            log_insight(
+                "cadastro_funcionario etapa=rollback_auth resultado=falha "
+                "acao=recuperacao_automatica_disponivel"
             )
             detalhe = (
                 "Cadastro incompleto detectado: o usuario foi criado no Supabase "
                 "Auth, mas o registro em public.funcionarios falhou e nao foi "
-                "possivel reverter automaticamente. Remova ou corrija esse "
-                "usuario no painel do Supabase antes de tentar novamente."
+                "possivel reverter automaticamente. Tente novamente para concluir "
+                "o vinculo com seguranca."
             )
 
         raise HTTPException(status_code=500, detail=detalhe) from erro_funcionario
@@ -1916,21 +2260,63 @@ def debug_env_whatsapp():
 
 @app.post("/cadastro")
 def solicitar_cadastro(payload: CadastroPayload):
-    dados, _empresa = validar_dados_cadastro(payload)
-    exigir_supabase_admin()
-    if email_existe_no_auth(dados["email"]):
-        raise HTTPException(status_code=409, detail="E-mail ja cadastrado.")
-    codigo = gerar_codigo_cadastro()
-    salvar_codigo_cadastro(dados["email"], codigo)
-    modo_envio = enviar_codigo_email(dados["email"], codigo)
+    return processar_solicitacao_codigo(payload, reenvio=False)
 
-    return {
+
+@app.post("/cadastro/reenviar")
+def reenviar_codigo_cadastro(payload: CadastroPayload):
+    return processar_solicitacao_codigo(payload, reenvio=True)
+
+
+def processar_solicitacao_codigo(
+    payload: CadastroPayload,
+    *,
+    reenvio: bool,
+):
+    inicio_total = time.perf_counter()
+    email_mascarado = mascarar_email(payload.email)
+    log_insight(
+        "cadastro_funcionario inicio "
+        f"operacao={'reenviar' if reenvio else 'solicitar'} "
+        f"destinatario={email_mascarado}"
+    )
+    try:
+        dados, _empresa = validar_dados_cadastro(payload)
+        exigir_supabase_admin()
+        with bloquear_cadastro(dados["email"]):
+            modo_envio = emitir_codigo_cadastro(dados)
+    except HTTPException as erro:
+        log_insight(
+            "cadastro_funcionario falhou "
+            f"operacao={'reenviar' if reenvio else 'solicitar'} "
+            f"status={erro.status_code} duracao_total_ms={duracao_ms(inicio_total)}"
+        )
+        raise
+    except Exception as erro:
+        log_insight(
+            "cadastro_funcionario falhou "
+            f"operacao={'reenviar' if reenvio else 'solicitar'} "
+            f"status=500 tipo={type(erro).__name__} "
+            f"duracao_total_ms={duracao_ms(inicio_total)}"
+        )
+        raise HTTPException(
+            status_code=500,
+            detail="Nao foi possivel processar o envio do codigo. Tente novamente.",
+        ) from erro
+
+    resposta = {
         "mensagem": "Codigo enviado para o e-mail informado.",
         "requer_confirmacao_email": True,
         "email": dados["email"],
         "expira_em_minutos": CADASTRO_CODIGO_MINUTOS,
         "modo_envio": modo_envio,
     }
+    log_insight(
+        "cadastro_funcionario concluido "
+        f"operacao={'reenviar' if reenvio else 'solicitar'} "
+        f"duracao_total_ms={duracao_ms(inicio_total)}"
+    )
+    return resposta
 
 
 @app.post("/teste-email")
@@ -1949,61 +2335,118 @@ def teste_email(payload: TesteEmailPayload):
 
 @app.post("/cadastro/confirmar")
 def confirmar_cadastro(payload: ConfirmarCadastroPayload):
-    dados, empresa = validar_dados_cadastro(payload)
-    codigo = re.sub(r"\D", "", payload.codigo)
-
-    if len(codigo) != 6:
-        raise HTTPException(status_code=400, detail="Codigo invalido.")
-
-    registro_codigo = buscar_codigo_pendente(dados["email"])
-    if not registro_codigo:
-        raise HTTPException(
-            status_code=400,
-            detail="Codigo invalido. Solicite um novo codigo.",
-        )
-
-    expira_em = datetime.fromisoformat(
-        str(registro_codigo["expira_em"]).replace("Z", "+00:00")
+    inicio_total = time.perf_counter()
+    log_insight(
+        "cadastro_funcionario inicio operacao=confirmar "
+        f"destinatario={mascarar_email(payload.email)}"
     )
-    if expira_em <= datetime.now(timezone.utc):
-        raise HTTPException(
-            status_code=400,
-            detail="Codigo expirado. Solicite um novo codigo.",
-        )
-
-    codigo_recebido_hash = hash_codigo(dados["email"], codigo)
-    if not hmac.compare_digest(
-        str(registro_codigo["codigo_hash"]),
-        codigo_recebido_hash,
-    ):
-        raise HTTPException(status_code=400, detail="Codigo invalido.")
-
-    user = criar_usuario_confirmado(dados, empresa)
-    funcionario = {
-        "id": str(user.id),
-        "empresa_id": str(empresa["id"]),
-        "nome": dados["nome"],
-        "email": dados["email"],
-        "cargo": dados["cargo"],
-    }
-
-    resposta_funcionario = criar_registro_funcionario(user, funcionario)
-
     try:
-        marcar_codigo_usado(str(registro_codigo["id"]))
-    except Exception as erro:
-        print(
-            f"[InSight] Aviso: cadastro concluido, mas o codigo nao foi "
-            f"marcado como usado: {erro}",
-            flush=True,
+        dados, empresa = validar_dados_cadastro(
+            payload,
+            verificar_funcionario=False,
         )
-    return {
+        codigo = re.sub(r"\D", "", payload.codigo)
+        if len(codigo) != 6:
+            raise HTTPException(status_code=400, detail="Codigo invalido.")
+
+        with bloquear_cadastro(dados["email"]):
+            inicio = time.perf_counter()
+            registros = buscar_codigos_confirmacao(dados["email"])
+            codigo_recebido_hash = hash_codigo(dados["email"], codigo)
+            registro_codigo = next(
+                (
+                    registro
+                    for registro in registros
+                    if hmac.compare_digest(
+                        str(registro.get("codigo_hash") or ""),
+                        codigo_recebido_hash,
+                    )
+                ),
+                None,
+            )
+            log_cadastro("consultar_codigo", inicio)
+            if not registro_codigo:
+                raise HTTPException(status_code=400, detail="Codigo invalido.")
+            if registro_codigo.get("usado"):
+                raise HTTPException(status_code=409, detail="Este codigo ja foi utilizado.")
+
+            expira_em = datetime.fromisoformat(
+                str(registro_codigo["expira_em"]).replace("Z", "+00:00")
+            )
+            if expira_em.tzinfo is None:
+                expira_em = expira_em.replace(tzinfo=timezone.utc)
+            if expira_em <= datetime.now(timezone.utc):
+                raise HTTPException(
+                    status_code=400,
+                    detail="Codigo expirado. Solicite um novo codigo.",
+                )
+
+            inicio = time.perf_counter()
+            try:
+                funcionario_existente = buscar_funcionario(None, dados["email"])
+            except Exception as erro:
+                raise HTTPException(
+                    status_code=500,
+                    detail="Nao foi possivel consultar o cadastro do funcionario.",
+                ) from erro
+            log_cadastro("consultar_funcionario_confirmacao", inicio)
+            if funcionario_existente:
+                if str(funcionario_existente.get("empresa_id")) != str(empresa["id"]):
+                    raise HTTPException(
+                        status_code=409,
+                        detail="Este e-mail ja esta vinculado a outra empresa.",
+                    )
+                funcionario_salvo = funcionario_existente
+            else:
+                user, criado_agora = preparar_usuario_auth_cadastro(dados, empresa)
+                funcionario = {
+                    "id": str(user.id),
+                    "empresa_id": str(empresa["id"]),
+                    "nome": dados["nome"],
+                    "email": dados["email"],
+                    "cargo": dados["cargo"],
+                }
+                inicio = time.perf_counter()
+                funcionario_salvo = criar_registro_funcionario(
+                    user,
+                    funcionario,
+                    remover_auth_em_falha=criado_agora,
+                )
+                log_cadastro("salvar_funcionario", inicio, resultado="sucesso")
+
+            inicio = time.perf_counter()
+            try:
+                marcar_codigo_usado(str(registro_codigo["id"]))
+            except Exception as erro:
+                log_cadastro("marcar_codigo_usado", inicio, resultado="falha")
+                raise HTTPException(
+                    status_code=503,
+                    detail=(
+                        "O funcionario foi vinculado, mas a confirmacao final nao foi "
+                        "registrada. Tente confirmar novamente."
+                    ),
+                ) from erro
+            log_cadastro("marcar_codigo_usado", inicio, resultado="sucesso")
+    except HTTPException as erro:
+        log_insight(
+            "cadastro_funcionario falhou operacao=confirmar "
+            f"status={erro.status_code} duracao_total_ms={duracao_ms(inicio_total)}"
+        )
+        raise
+    except Exception as erro:
+        log_insight(
+            "cadastro_funcionario falhou operacao=confirmar "
+            f"status=500 tipo={type(erro).__name__} "
+            f"duracao_total_ms={duracao_ms(inicio_total)}"
+        )
+        raise HTTPException(
+            status_code=500,
+            detail="Nao foi possivel concluir a confirmacao. Tente novamente.",
+        ) from erro
+
+    resposta = {
         "mensagem": "Cadastro confirmado com sucesso. Agora faca login.",
-        "funcionario": (
-            resposta_funcionario.data[0]
-            if resposta_funcionario.data
-            else funcionario
-        ),
+        "funcionario": funcionario_salvo,
         "empresa": {
             "id": empresa["id"],
             "nome": empresa["nome"],
@@ -2011,6 +2454,11 @@ def confirmar_cadastro(payload: ConfirmarCadastroPayload):
             "status": empresa["status"],
         },
     }
+    log_insight(
+        "cadastro_funcionario concluido operacao=confirmar "
+        f"duracao_total_ms={duracao_ms(inicio_total)}"
+    )
+    return resposta
 
 
 def enviar_link_recuperacao_supabase(email: str) -> None:

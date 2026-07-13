@@ -86,6 +86,8 @@ class DeployTests(unittest.TestCase):
             "FRONTEND_URL",
             "SMTP_HOST",
             "SMTP_PASSWORD",
+            "EMAIL_TRANSPORT",
+            "BREVO_API_KEY",
             "GEMINI_API_KEY",
             "WHATSAPP_SEND_ENABLED",
             "WHATSAPP_SEND_RESPONSES",

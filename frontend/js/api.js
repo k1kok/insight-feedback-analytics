@@ -88,6 +88,7 @@ function detalheApiSeguro(conteudo) {
 
 function mensagemErroHttp(resposta, conteudo) {
   const rotaLogin = resposta.url.includes(window.API_CONFIG?.rotas?.login || "/login");
+  const rotaCadastro = resposta.url.includes("/cadastro");
   const detalhe = detalheApiSeguro(conteudo);
 
   if (rotaLogin && [400, 401, 403].includes(resposta.status)) return "E-mail ou senha invalidos.";
@@ -96,7 +97,10 @@ function mensagemErroHttp(resposta, conteudo) {
   if (resposta.status === 403) return detalhe || "Acesso nao autorizado para esta operacao.";
   if (resposta.status === 404) return "Recurso indisponivel no backend.";
   if (resposta.status === 422) return detalhe || "Confira os campos informados e tente novamente.";
-  if (resposta.status === 429) return "Muitas tentativas. Aguarde um momento e tente novamente.";
+  if (resposta.status === 429) return detalhe || "Muitas tentativas. Aguarde um momento e tente novamente.";
+  if (rotaCadastro && resposta.status >= 500) {
+    return detalhe || "Nao foi possivel concluir o cadastro. Tente novamente em instantes.";
+  }
   if (resposta.status >= 500) return "O backend esta temporariamente indisponivel. Tente novamente em instantes.";
   return detalhe || "Nao foi possivel concluir a solicitacao.";
 }
@@ -120,10 +124,11 @@ function sessaoExpiradaLocalmente() {
 
 async function fetchComTimeout(url, opcoes = {}) {
   const controller = new AbortController();
-  const timeoutMs = Number(window.API_CONFIG?.timeoutMs || 15000);
+  const timeoutMs = Number(opcoes.timeoutMs || window.API_CONFIG?.timeoutMs || 15000);
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetch(url, { ...opcoes, signal: controller.signal });
+    const { timeoutMs: _timeoutIgnorado, ...opcoesFetch } = opcoes;
+    return await fetch(url, { ...opcoesFetch, signal: controller.signal });
   } catch (erro) {
     if (erro?.name === "AbortError") {
       throw new Error("O backend demorou para responder. Tente novamente.");
@@ -142,7 +147,8 @@ async function renovarSessaoApi() {
     const resposta = await fetchComTimeout(montarUrlApi(window.API_CONFIG.rotas.refresh), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ refresh_token: refreshToken })
+      body: JSON.stringify({ refresh_token: refreshToken }),
+      timeoutMs: window.API_CONFIG.authTimeoutMs
     });
     const dados = await lerResposta(resposta);
     salvarSessaoFuncionario(dados.funcionario, dados.empresa, dados.sessao);
@@ -164,7 +170,8 @@ async function requisitarApi(rota, opcoes = {}, repeticao = false) {
         ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
         ...(opcoes.headers || {})
       },
-      body: opcoes.body ? JSON.stringify(opcoes.body) : undefined
+      body: opcoes.body ? JSON.stringify(opcoes.body) : undefined,
+      timeoutMs: opcoes.timeoutMs
     });
   } catch (erro) {
     throw erro instanceof Error ? erro : new Error("Nao foi possivel conectar ao backend configurado.");
@@ -178,11 +185,12 @@ async function requisitarApi(rota, opcoes = {}, repeticao = false) {
   return lerResposta(resposta);
 }
 
-async function requisitarApiPublica(rota, corpo) {
+async function requisitarApiPublica(rota, corpo, opcoes = {}) {
   const resposta = await fetchComTimeout(montarUrlApi(rota), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(corpo || {})
+    body: JSON.stringify(corpo || {}),
+    timeoutMs: opcoes.timeoutMs
   });
   return lerResposta(resposta);
 }
@@ -194,7 +202,8 @@ window.loginApi = async function (credenciais) {
 
   const resposta = await requisitarApi(window.API_CONFIG.rotas.login, {
     method: "POST",
-    body: { email, senha }
+    body: { email, senha },
+    timeoutMs: window.API_CONFIG.authTimeoutMs
   });
   if (!resposta?.sessao?.access_token) {
     throw new Error("Sessao real nao retornada pelo backend.");
@@ -206,24 +215,32 @@ window.loginApi = async function (credenciais) {
 window.solicitarRecuperacaoSenhaApi = async function (email) {
   return requisitarApiPublica("/auth/recuperar-senha", {
     email: String(email || "").trim().toLowerCase()
+  }, {
+    timeoutMs: window.API_CONFIG.authTimeoutMs
   });
 };
 
 window.redefinirSenhaApi = async function (dados) {
-  return requisitarApiPublica("/auth/redefinir-senha", dados);
+  return requisitarApiPublica("/auth/redefinir-senha", dados, {
+    timeoutMs: window.API_CONFIG.authTimeoutMs
+  });
 };
 
 window.cadastrarFuncionarioApi = async function (dados) {
-  return requisitarApi(window.API_CONFIG.rotas.cadastro, {
-    method: "POST",
-    body: dados
+  return requisitarApiPublica(window.API_CONFIG.rotas.cadastro, dados, {
+    timeoutMs: window.API_CONFIG.cadastroTimeoutMs
+  });
+};
+
+window.reenviarCodigoCadastroApi = async function (dados) {
+  return requisitarApiPublica(window.API_CONFIG.rotas.reenviarCadastro, dados, {
+    timeoutMs: window.API_CONFIG.cadastroTimeoutMs
   });
 };
 
 window.confirmarCadastroFuncionarioApi = async function (dados) {
-  return requisitarApi(window.API_CONFIG.rotas.confirmarCadastro, {
-    method: "POST",
-    body: dados
+  return requisitarApiPublica(window.API_CONFIG.rotas.confirmarCadastro, dados, {
+    timeoutMs: window.API_CONFIG.cadastroTimeoutMs
   });
 };
 
@@ -238,7 +255,9 @@ window.restaurarSessaoApi = async function () {
       const renovada = await renovarSessaoApi();
       if (!renovada) return false;
     }
-    const resposta = await requisitarApi(window.API_CONFIG.rotas.usuarioAtual);
+    const resposta = await requisitarApi(window.API_CONFIG.rotas.usuarioAtual, {
+      timeoutMs: window.API_CONFIG.startupTimeoutMs
+    });
     salvarSessaoFuncionario(resposta.funcionario, resposta.empresa);
     return true;
   } catch (erro) {
@@ -379,7 +398,9 @@ window.chamarApi = async function () {
 };
 
 window.verificarBackendApi = async function () {
-  return requisitarApi(window.API_CONFIG.rotas.health);
+  return requisitarApi(window.API_CONFIG.rotas.health, {
+    timeoutMs: window.API_CONFIG.startupTimeoutMs
+  });
 };
 
 window.salvarSessaoFuncionario = salvarSessaoFuncionario;

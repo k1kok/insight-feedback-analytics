@@ -121,19 +121,20 @@ class BackendTests(unittest.TestCase):
                 main.validar_dados_cadastro(payload_cadastro())
         self.assertEqual(contexto.exception.status_code, 409)
 
-    def test_email_ja_cadastrado_no_auth(self):
+    def test_email_orfao_no_auth_pode_receber_codigo(self):
+        dados = {"email": "teste@example.com"}
         with (
             patch.object(
                 main,
                 "validar_dados_cadastro",
-                return_value=({"email": "teste@example.com"}, EMPRESA_ATIVA),
+                return_value=(dados, EMPRESA_ATIVA),
             ),
             patch.object(main, "exigir_supabase_admin", return_value=object()),
-            patch.object(main, "email_existe_no_auth", return_value=True),
+            patch.object(main, "emitir_codigo_cadastro", return_value="smtp") as emitir,
         ):
-            with self.assertRaises(HTTPException) as contexto:
-                main.solicitar_cadastro(payload_cadastro())
-        self.assertEqual(contexto.exception.status_code, 409)
+            resposta = main.solicitar_cadastro(payload_cadastro())
+        self.assertTrue(resposta["requer_confirmacao_email"])
+        emitir.assert_called_once_with(dados)
 
     def test_criacao_auth_usa_confirmacao_personalizada(self):
         user = SimpleNamespace(id="usuario-confirmado")
@@ -171,7 +172,7 @@ class BackendTests(unittest.TestCase):
                 "validar_dados_cadastro",
                 return_value=({"email": "teste@example.com"}, EMPRESA_ATIVA),
             ),
-            patch.object(main, "buscar_codigo_pendente", return_value=registro),
+            patch.object(main, "buscar_codigos_confirmacao", return_value=[registro]),
             patch.object(main, "hash_codigo", return_value="hash-incorreto"),
         ):
             with self.assertRaises(HTTPException) as contexto:
@@ -194,7 +195,8 @@ class BackendTests(unittest.TestCase):
                 "validar_dados_cadastro",
                 return_value=({"email": "teste@example.com"}, EMPRESA_ATIVA),
             ),
-            patch.object(main, "buscar_codigo_pendente", return_value=registro),
+            patch.object(main, "buscar_codigos_confirmacao", return_value=[registro]),
+            patch.object(main, "hash_codigo", return_value="hash"),
         ):
             with self.assertRaises(HTTPException) as contexto:
                 main.confirmar_cadastro(payload)
@@ -223,13 +225,14 @@ class BackendTests(unittest.TestCase):
         }
         with (
             patch.object(main, "validar_dados_cadastro", return_value=(dados, EMPRESA_ATIVA)),
-            patch.object(main, "buscar_codigo_pendente", return_value=registro),
+            patch.object(main, "buscar_codigos_confirmacao", return_value=[registro]),
             patch.object(main, "hash_codigo", return_value="hash-correto"),
-            patch.object(main, "criar_usuario_confirmado", return_value=user),
+            patch.object(main, "buscar_funcionario", return_value=None),
+            patch.object(main, "preparar_usuario_auth_cadastro", return_value=(user, True)),
             patch.object(
                 main,
                 "criar_registro_funcionario",
-                return_value=Resposta([funcionario]),
+                return_value=funcionario,
             ) as criar_funcionario,
             patch.object(main, "marcar_codigo_usado") as marcar_usado,
         ):

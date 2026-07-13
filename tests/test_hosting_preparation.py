@@ -99,7 +99,7 @@ class HostingPreparationTests(unittest.TestCase):
     def test_pacote_nao_contem_segredos_caminhos_windows_ou_porta_8000(self):
         padroes_segredos = (
             "SUPABASE_SERVICE_ROLE_KEY", "WHATSAPP_ACCESS_TOKEN",
-            "SMTP_PASSWORD", "GEMINI_API_KEY", "META_APP_SECRET", "sb_secret_",
+            "SMTP_PASSWORD", "BREVO_API_KEY", "GEMINI_API_KEY", "META_APP_SECRET", "sb_secret_",
         )
         for arquivo in DEPLOY_FRONTEND.rglob("*"):
             if not arquivo.is_file() or (

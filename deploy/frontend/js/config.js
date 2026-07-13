@@ -18,10 +18,14 @@ window.API_CONFIG_ERROR = !EXECUCAO_LOCAL && !URL_PRODUCAO_CONFIGURADA
 window.API_CONFIG = {
   baseUrl: window.API_BASE_URL,
   timeoutMs: 15000,
+  startupTimeoutMs: 75000,
+  authTimeoutMs: 75000,
+  cadastroTimeoutMs: 75000,
   rotas: {
     health: "/health",
     login: "/login",
     cadastro: "/cadastro",
+    reenviarCadastro: "/cadastro/reenviar",
     confirmarCadastro: "/cadastro/confirmar",
     refresh: "/refresh",
     usuarioAtual: "/me",
