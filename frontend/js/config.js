@@ -1,6 +1,6 @@
 // UNICO LOCAL PARA CONFIGURAR O BACKEND.
 const LOCAL_API_URL = "http://127.0.0.1:8010";
-const PRODUCTION_API_URL = "COLOCAR_URL_DO_RENDER_AQUI";
+const PRODUCTION_API_URL = "https://insight-api-6cmo.onrender.com";
 const HOSTS_LOCAIS = new Set(["127.0.0.1", "localhost"]);
 const EXECUCAO_LOCAL = HOSTS_LOCAIS.has(window.location.hostname);
 const URL_PRODUCAO_CONFIGURADA = /^https:\/\/[^\s/]+(?:\/[^\s]*)?$/.test(PRODUCTION_API_URL);

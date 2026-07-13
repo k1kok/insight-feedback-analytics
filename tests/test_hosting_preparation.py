@@ -55,18 +55,18 @@ class HostingPreparationTests(unittest.TestCase):
         self.assertEqual(localhost["api"], "http://127.0.0.1:8010")
         self.assertTrue(local["local"])
         self.assertFalse(producao["local"])
-        self.assertEqual(producao["api"], "")
-        self.assertIn("nao configurada", producao["erro"])
-        self.assertEqual(producao["producao"], "COLOCAR_URL_DO_RENDER_AQUI")
+        self.assertEqual(producao["api"], "https://insight-api-6cmo.onrender.com")
+        self.assertEqual(producao["erro"], "")
+        self.assertEqual(producao["producao"], "https://insight-api-6cmo.onrender.com")
 
     def test_pacote_netlify_tem_somente_arquivos_permitidos(self):
         self.assertTrue(DEPLOY_FRONTEND.is_dir())
         obrigatorios = {
             "index.html", "login.html", "cadastro.html", "dashboard.html",
-            "feedback.html", "_headers", "_redirects", "css/style.css",
-            "css/icons.css", "js/config.js", "js/api.js", "js/auth.js",
+            "feedback.html", "redefinir-senha.html", "_headers", "_redirects", "css/style.css",
+            "css/icons.css", "css/password-recovery.css", "js/config.js", "js/api.js", "js/auth.js",
             "js/messages.js", "js/history.js", "js/feedbacks.js",
-            "js/dashboard.js", "js/whatsapp.js", "js/app.js",
+            "js/dashboard.js", "js/whatsapp.js", "js/app.js", "js/password-recovery.js",
             "assets/logo4.png", "assets/IMG-20260527-WA0106.png",
         }
         encontrados = {
@@ -117,7 +117,9 @@ class HostingPreparationTests(unittest.TestCase):
         raiz = (PROJECT_ROOT / "netlify.toml").read_text(encoding="utf-8")
         self.assertIn('publish = "deploy/frontend"', raiz)
         self.assertFalse((FRONTEND / "netlify.toml").exists())
-        self.assertEqual((FRONTEND / "_redirects").read_text(encoding="utf-8").strip(), "/*  /index.html  200")
+        redirects = (FRONTEND / "_redirects").read_text(encoding="utf-8")
+        self.assertIn("/redefinir-senha  /redefinir-senha.html  200", redirects)
+        self.assertIn("/*  /index.html  200", redirects)
         headers = (FRONTEND / "_headers").read_text(encoding="utf-8")
         for cabecalho in (
             "X-Content-Type-Options", "Referrer-Policy", "Permissions-Policy",

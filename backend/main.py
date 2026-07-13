@@ -110,6 +110,10 @@ CADASTRO_CODIGO_SECRET = (
     or os.getenv("JWT_SECRET")
     or ""
 )
+RECUPERACAO_SENHA_REDIRECT_URL = "https://1nsight.netlify.app/redefinir-senha.html"
+MENSAGEM_RECUPERACAO_NEUTRA = (
+    "Se o e-mail estiver cadastrado, você receberá as instruções para redefinir sua senha."
+)
 
 WHATSAPP_FEEDBACK_NAMESPACE = uuid.UUID("2c934a19-e81a-4b26-a2a9-dfd9617fe5f8")
 WHATSAPP_AUDIO_MIME_PREFIXES = ("audio/",)
@@ -199,6 +203,18 @@ class TesteEmailPayload(BaseModel):
 
 class RefreshPayload(BaseModel):
     refresh_token: str
+
+
+class SolicitarRecuperacaoSenhaPayload(BaseModel):
+    email: str
+
+
+class RedefinirSenhaPayload(BaseModel):
+    nova_senha: str
+    confirmar_senha: str
+    access_token: str | None = None
+    refresh_token: str | None = None
+    tipo: str | None = None
 
 
 class EnviarWhatsAppPayload(BaseModel):
@@ -535,6 +551,52 @@ def mensagem_erro_auth(erro: Exception, operacao: str) -> str:
         return "Muitas tentativas de autenticacao. Aguarde alguns minutos e tente novamente."
 
     return f"Nao foi possivel concluir o {operacao} no Supabase Auth."
+
+
+def erro_auth_usuario_inexistente(erro: Exception) -> bool:
+    texto = str(erro).lower()
+    return any(
+        trecho in texto
+        for trecho in (
+            "user not found",
+            "email not found",
+            "no user found",
+            "usuario nao encontrado",
+        )
+    )
+
+
+def mensagem_erro_redefinicao(erro: Exception) -> tuple[int, str]:
+    texto = str(erro).lower()
+    if any(
+        trecho in texto
+        for trecho in (
+            "same password",
+            "different from the old password",
+            "new password should be different",
+            "password must be different",
+        )
+    ):
+        return 400, "A nova senha deve ser diferente da senha anterior."
+    if "weak password" in texto or (
+        "password" in texto
+        and any(trecho in texto for trecho in ("at least", "characters", "length"))
+    ):
+        return 400, "A nova senha nao atende aos requisitos de seguranca do Supabase."
+    if any(
+        trecho in texto
+        for trecho in (
+            "expired",
+            "invalid token",
+            "invalid refresh token",
+            "refresh token not found",
+            "session missing",
+            "session not found",
+            "jwt",
+        )
+    ):
+        return 400, "O link de recuperacao e invalido ou expirou. Solicite um novo link."
+    return 400, "Nao foi possivel validar o link de recuperacao. Solicite um novo link."
 
 
 def buscar_empresa_por_cnpj(cnpj: str) -> dict | None:
@@ -1948,6 +2010,90 @@ def confirmar_cadastro(payload: ConfirmarCadastroPayload):
             "cnpj": empresa["cnpj"],
             "status": empresa["status"],
         },
+    }
+
+
+def enviar_link_recuperacao_supabase(email: str) -> None:
+    auth = criar_cliente_auth().auth
+    metodo = getattr(auth, "reset_password_for_email", None)
+    if not callable(metodo):
+        metodo = getattr(auth, "reset_password_email", None)
+    if not callable(metodo):
+        raise RuntimeError("Cliente Supabase Auth sem suporte a recuperacao de senha.")
+    metodo(email, {"redirect_to": RECUPERACAO_SENHA_REDIRECT_URL})
+
+
+@app.post("/auth/recuperar-senha")
+def solicitar_recuperacao_senha(payload: SolicitarRecuperacaoSenhaPayload):
+    email = normalizar_email(payload.email)
+    if not email_tem_formato_valido(email):
+        raise HTTPException(status_code=400, detail="Informe um e-mail valido.")
+
+    try:
+        enviar_link_recuperacao_supabase(email)
+    except Exception as erro:
+        if not erro_auth_usuario_inexistente(erro):
+            texto = str(erro).lower()
+            if "rate limit" in texto or "too many" in texto:
+                raise HTTPException(
+                    status_code=429,
+                    detail="Muitas solicitacoes. Aguarde alguns minutos e tente novamente.",
+                ) from erro
+            raise HTTPException(
+                status_code=503,
+                detail="Nao foi possivel solicitar a recuperacao agora. Tente novamente em instantes.",
+            ) from erro
+
+    return {"mensagem": MENSAGEM_RECUPERACAO_NEUTRA}
+
+
+@app.post("/auth/redefinir-senha")
+def redefinir_senha(payload: RedefinirSenhaPayload):
+    nova_senha = payload.nova_senha
+    confirmar_senha = payload.confirmar_senha
+    access_token = str(payload.access_token or "").strip()
+    refresh_token = str(payload.refresh_token or "").strip()
+    tipo = str(payload.tipo or "").strip().lower()
+
+    if len(nova_senha) < 8:
+        raise HTTPException(
+            status_code=400,
+            detail="A nova senha precisa ter pelo menos 8 caracteres.",
+        )
+    if nova_senha != confirmar_senha:
+        raise HTTPException(status_code=400, detail="As senhas informadas nao coincidem.")
+    if tipo != "recovery" or not access_token or not refresh_token:
+        raise HTTPException(
+            status_code=400,
+            detail="Sessao de recuperacao ausente. Solicite um novo link.",
+        )
+
+    cliente_auth = criar_cliente_auth()
+    sessao_estabelecida = False
+    try:
+        resposta_sessao = cliente_auth.auth.set_session(access_token, refresh_token)
+        if not resposta_sessao or not resposta_sessao.user or not resposta_sessao.session:
+            raise RuntimeError("Recovery session missing")
+        sessao_estabelecida = True
+
+        resposta_atualizacao = cliente_auth.auth.update_user({"password": nova_senha})
+        if not resposta_atualizacao or not resposta_atualizacao.user:
+            raise RuntimeError("Password update failed")
+    except HTTPException:
+        raise
+    except Exception as erro:
+        status_code, detalhe = mensagem_erro_redefinicao(erro)
+        raise HTTPException(status_code=status_code, detail=detalhe) from erro
+    finally:
+        if sessao_estabelecida:
+            try:
+                cliente_auth.auth.sign_out()
+            except Exception:
+                pass
+
+    return {
+        "mensagem": "Senha atualizada com sucesso. Faca login com a nova senha.",
+        "redirecionar_para": "https://1nsight.netlify.app/index.html#login",
     }
 
 

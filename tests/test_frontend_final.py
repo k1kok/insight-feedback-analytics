@@ -27,7 +27,7 @@ class FrontendFinalTests(unittest.TestCase):
     def test_api_local_esta_centralizada_na_porta_8010(self):
         config = (FRONTEND / "js" / "config.js").read_text(encoding="utf-8")
         self.assertIn('const LOCAL_API_URL = "http://127.0.0.1:8010"', config)
-        self.assertIn('const PRODUCTION_API_URL = "COLOCAR_URL_DO_RENDER_AQUI"', config)
+        self.assertIn('const PRODUCTION_API_URL = "https://insight-api-6cmo.onrender.com"', config)
         self.assertIn("HOSTS_LOCAIS.has(window.location.hostname)", config)
         self.assertIn("window.API_BASE_URL = EXECUCAO_LOCAL", config)
 

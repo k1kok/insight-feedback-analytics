@@ -178,6 +178,15 @@ async function requisitarApi(rota, opcoes = {}, repeticao = false) {
   return lerResposta(resposta);
 }
 
+async function requisitarApiPublica(rota, corpo) {
+  const resposta = await fetchComTimeout(montarUrlApi(rota), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(corpo || {})
+  });
+  return lerResposta(resposta);
+}
+
 window.loginApi = async function (credenciais) {
   const email = String(credenciais.email || "").trim().toLowerCase();
   const senha = String(credenciais.senha || "");
@@ -192,6 +201,16 @@ window.loginApi = async function (credenciais) {
   }
   salvarSessaoFuncionario(resposta.funcionario, resposta.empresa, resposta.sessao);
   return resposta;
+};
+
+window.solicitarRecuperacaoSenhaApi = async function (email) {
+  return requisitarApiPublica("/auth/recuperar-senha", {
+    email: String(email || "").trim().toLowerCase()
+  });
+};
+
+window.redefinirSenhaApi = async function (dados) {
+  return requisitarApiPublica("/auth/redefinir-senha", dados);
 };
 
 window.cadastrarFuncionarioApi = async function (dados) {
@@ -368,3 +387,4 @@ window.montarUrlApi = montarUrlApi;
 window.mensagemErroHttp = mensagemErroHttp;
 window.sessaoExpiradaLocalmente = sessaoExpiradaLocalmente;
 window.fetchComTimeout = fetchComTimeout;
+window.requisitarApiPublica = requisitarApiPublica;

@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="no-referrer">
+  <title>InSight - Recuperar senha</title>
+  <link rel="stylesheet" href="css/style.css?v=20260713-recuperacao1">
+  <link rel="stylesheet" href="css/password-recovery.css?v=20260713-recuperacao1">
+  <link rel="icon" href="assets/IMG-20260527-WA0106.png" type="image/png">
+</head>
+<body>
+  <main id="auth" class="page active auth-page recovery-page">
+    <section class="auth-left" aria-label="Recuperacao segura de senha">
+      <div class="auth-logo">
+        <div class="auth-logo-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2Z"/></svg>
+        </div>
+        <div class="auth-logo-text">
+          <strong>InSight</strong>
+          <small>Analise inteligente de feedbacks</small>
+        </div>
+      </div>
+      <h2>Recupere seu acesso com seguranca.</h2>
+      <p>O InSight usa o fluxo oficial do Supabase Auth. Sua senha nunca e enviada por e-mail.</p>
+      <div class="auth-features">
+        <div class="auth-feature">
+          <div class="auth-feature-icon" aria-hidden="true">1</div>
+          <div class="auth-feature-text"><strong>Link individual</strong><span>As instrucoes chegam ao e-mail cadastrado.</span></div>
+        </div>
+        <div class="auth-feature">
+          <div class="auth-feature-icon" aria-hidden="true">2</div>
+          <div class="auth-feature-text"><strong>Sessao temporaria</strong><span>O link e validado antes da alteracao.</span></div>
+        </div>
+        <div class="auth-feature">
+          <div class="auth-feature-icon" aria-hidden="true">3</div>
+          <div class="auth-feature-text"><strong>Novo login</strong><span>Depois da troca, entre com a nova senha.</span></div>
+        </div>
+      </div>
+      <div class="auth-footer">2026 InSight. Todos os direitos reservados.</div>
+    </section>
+
+    <section class="auth-right">
+      <div class="auth-box recovery-box">
+        <div id="recoveryStatus" class="recovery-status" role="status" aria-live="polite" tabindex="-1" hidden></div>
+
+        <form id="requestRecoveryForm" novalidate hidden>
+          <h1>Esqueceu sua senha?</h1>
+          <p class="subtitle">Informe seu e-mail para receber um link seguro de redefinicao.</p>
+          <div class="field-group">
+            <label class="field-label" for="recoveryEmail">E-mail</label>
+            <div class="field-wrap">
+              <span class="field-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 7L2 7"/></svg>
+              </span>
+              <input class="field-input" type="email" id="recoveryEmail" autocomplete="email" placeholder="seu@email.com" required>
+            </div>
+          </div>
+          <button class="auth-submit" id="requestRecoveryBtn" type="submit">Enviar link de recuperacao</button>
+        </form>
+
+        <form id="resetPasswordForm" novalidate hidden>
+          <h1>Crie uma nova senha</h1>
+          <p class="subtitle">Use pelo menos 8 caracteres e confirme a nova senha.</p>
+          <div class="field-group">
+            <label class="field-label" for="newPassword">Nova senha</label>
+            <div class="field-wrap password-field-wrap">
+              <span class="field-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              </span>
+              <input class="field-input" type="password" id="newPassword" autocomplete="new-password" minlength="8" required>
+              <button class="password-toggle" type="button" data-password-target="newPassword" aria-label="Mostrar nova senha" aria-pressed="false">Mostrar</button>
+            </div>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="confirmPassword">Confirmar nova senha</label>
+            <div class="field-wrap password-field-wrap">
+              <span class="field-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              </span>
+              <input class="field-input" type="password" id="confirmPassword" autocomplete="new-password" minlength="8" required>
+              <button class="password-toggle" type="button" data-password-target="confirmPassword" aria-label="Mostrar confirmacao da senha" aria-pressed="false">Mostrar</button>
+            </div>
+          </div>
+          <button class="auth-submit" id="resetPasswordBtn" type="submit">Redefinir senha</button>
+        </form>
+
+        <a id="requestNewLink" class="auth-hint recovery-action-link" href="redefinir-senha.html?solicitar=1" hidden>Solicitar um novo link</a>
+        <a class="auth-back" href="index.html#login">Voltar ao login</a>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/config.js?v=20260713-recuperacao1"></script>
+  <script src="js/api.js?v=20260713-recuperacao1"></script>
+  <script src="js/password-recovery.js?v=20260713-recuperacao1"></script>
+</body>
+</html>
