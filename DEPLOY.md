@@ -110,7 +110,7 @@ O Supabase permanece externo. O Render não precisa de PostgreSQL local. Depois 
 | Variável | Configuração |
 |---|---|
 | `GEMINI_API_KEY` | Segredo no Render |
-| `GEMINI_MODEL` | `gemini-2.5-flash` |
+| `GEMINI_MODEL` | `gemini-3.5-flash` |
 | `GEMINI_ENABLED` | `true` |
 | `ENABLE_AUDIO_ANALYSIS` | `true` se áudio for demonstrado |
 | `MAX_WHATSAPP_AUDIO_MB` | `16` |

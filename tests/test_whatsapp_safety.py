@@ -231,7 +231,7 @@ class WhatsAppSafetyTests(unittest.TestCase):
                 "GEMINI_ENABLED": "true",
                 "GEMINI_API_KEY": "chave-falsa-de-teste",
             }),
-            patch.object(gemini_service, "_post_json", side_effect=erro),
+            patch.object(gemini_service, "_criar_cliente_gemini", side_effect=erro),
         ):
             analise = gemini_service.analisar_feedback_ia("O atendimento demorou muito")
 

@@ -4,17 +4,21 @@ import re
 import shutil
 import subprocess
 import tempfile
-import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Literal
 
 from dotenv import load_dotenv
+from google import genai
+from google.genai import errors, types
+from pydantic import BaseModel
 
 
 BASE_DIR = Path(__file__).resolve().parents[1]
 load_dotenv(dotenv_path=BASE_DIR / ".env")
 
-GEMINI_MODEL_PADRAO = "gemini-2.5-flash"
+GEMINI_MODEL_PADRAO = "gemini-3.5-flash"
+GEMINI_API_VERSION = "v1beta"
 SENTIMENTOS_VALIDOS = {"positivo", "negativo", "neutro"}
 CATEGORIAS_TEXTO_VALIDAS = {"atendimento", "prazo", "qualidade", "preco", "sistema", "outro"}
 CATEGORIAS_AUDIO_VALIDAS = {"atendimento", "produto", "preco", "tempo_espera", "suporte", "outros"}
@@ -33,8 +37,60 @@ class GeminiAudioError(RuntimeError):
     pass
 
 
+class AnaliseFeedbackTexto(BaseModel):
+    sentimento: Literal["positivo", "negativo", "neutro"]
+    categoria: Literal["atendimento", "prazo", "qualidade", "preco", "sistema", "outro"]
+    urgencia: Literal["baixa", "media", "alta"]
+    resumo_ia: str
+    cliente_precisa_retorno: bool
+
+
+class AnaliseFeedbackAudio(BaseModel):
+    transcricao: str
+    resumo: str
+    sentimento: Literal["positivo", "neutro", "negativo"]
+    categoria: Literal["atendimento", "produto", "preco", "tempo_espera", "suporte", "outros"]
+    tags: list[str]
+    emocao: Literal["satisfeito", "neutro", "frustrado", "irritado", "triste", "outro"]
+    confianca: float
+
+
 def obter_gemini_model() -> str:
     return os.getenv("GEMINI_MODEL", GEMINI_MODEL_PADRAO).strip() or GEMINI_MODEL_PADRAO
+
+
+def _criar_cliente_gemini(api_key: str):
+    return genai.Client(
+        api_key=api_key,
+        http_options=types.HttpOptions(api_version=GEMINI_API_VERSION),
+    )
+
+
+def _erro_gemini_seguro(exc: Exception, api_key: str = "") -> str:
+    if isinstance(exc, errors.APIError):
+        codigo = f"HTTP {exc.code}: " if exc.code else ""
+        mensagem = str(exc.message or "Falha na API Gemini.")
+    else:
+        codigo = ""
+        mensagem = str(exc or "Falha desconhecida na integracao Gemini.")
+
+    if api_key:
+        mensagem = mensagem.replace(api_key, "[REDACTED]")
+    mensagem = re.sub(r"([?&]key=)[^&\s]+", r"\1[REDACTED]", mensagem, flags=re.IGNORECASE)
+    mensagem = re.sub(
+        r"(x-goog-api-key\s*[:=]\s*)[^,;\s]+",
+        r"\1[REDACTED]",
+        mensagem,
+        flags=re.IGNORECASE,
+    )
+    return f"{codigo}{mensagem}"[:600]
+
+
+def _log_gemini(etapa: str, modelo: str, detalhe: str | None = None) -> None:
+    mensagem = f"[InSight] Gemini {etapa}. modelo={modelo}; api={GEMINI_API_VERSION}"
+    if detalhe:
+        mensagem += f"; erro={detalhe}"
+    print(mensagem, flush=True)
 
 
 def _limpar_json_ia(texto: str) -> dict:
@@ -46,6 +102,15 @@ def _limpar_json_ia(texto: str) -> dict:
     if inicio >= 0 and fim >= inicio:
         conteudo = conteudo[inicio:fim + 1]
     return json.loads(conteudo)
+
+
+def _dados_resposta_gemini(resposta) -> dict:
+    dados = getattr(resposta, "parsed", None)
+    if isinstance(dados, BaseModel):
+        return dados.model_dump()
+    if isinstance(dados, dict):
+        return dados
+    return _limpar_json_ia(_texto_resposta_gemini(resposta))
 
 
 def _limitar_opcao(valor: str, opcoes: set[str], padrao: str) -> str:
@@ -164,19 +229,6 @@ def _fallback(mensagem: str, erro: str | None = None) -> dict:
     }
 
 
-def _post_json(url: str, payload: dict, timeout: int = 30) -> dict:
-    dados = json.dumps(payload).encode("utf-8")
-    requisicao = urllib.request.Request(
-        url,
-        data=dados,
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    with urllib.request.urlopen(requisicao, timeout=timeout) as resposta:
-        conteudo = resposta.read().decode("utf-8")
-        return json.loads(conteudo) if conteudo else {}
-
-
 def analisar_feedback_ia(mensagem: str) -> dict:
     texto = str(mensagem or "").strip()
     if not texto:
@@ -201,42 +253,23 @@ Se a mensagem falar de demora, atraso ou espera, use "prazo" quando o contexto
 for prazo, entrega, fila ou tempo de conclusao; use "atendimento" quando o
 contexto for resposta, suporte ou contato humano.
 
-Formato obrigatorio:
-{{
-  "sentimento": "positivo|negativo|neutro",
-  "categoria": "atendimento|prazo|qualidade|preco|sistema|outro",
-  "urgencia": "baixa|media|alta",
-  "resumo_ia": "resumo curto do feedback",
-  "cliente_precisa_retorno": true
-}}
-
 Feedback: {texto}
 """.strip()
-    url = (
-        "https://generativelanguage.googleapis.com/v1beta/models/"
-        f"{gemini_model}:generateContent?key={gemini_api_key}"
-    )
-    payload = {
-        "contents": [{
-            "role": "user",
-            "parts": [{"text": prompt}],
-        }],
-        "generationConfig": {
-            "temperature": 0.2,
-            "responseMimeType": "application/json",
-        },
-    }
-
+    _log_gemini("iniciando analise de texto", gemini_model)
     try:
-        resposta = _post_json(url, payload, timeout=30)
-        texto_ia = (
-            resposta.get("candidates", [{}])[0]
-            .get("content", {})
-            .get("parts", [{}])[0]
-            .get("text", "")
-        )
-        dados = _limpar_json_ia(texto_ia)
+        with _criar_cliente_gemini(gemini_api_key) as client:
+            resposta = client.models.generate_content(
+                model=gemini_model,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    temperature=0.2,
+                    response_mime_type="application/json",
+                    response_schema=AnaliseFeedbackTexto,
+                ),
+            )
+        dados = _dados_resposta_gemini(resposta)
         resumo = str(dados.get("resumo_ia") or dados.get("resumo") or texto[:140]).strip()[:300]
+        _log_gemini("analise de texto concluida", gemini_model)
         return {
             "sentimento": _limitar_opcao(
                 dados.get("sentimento"),
@@ -261,8 +294,8 @@ Feedback: {texto}
             "ia_erro": None,
         }
     except Exception as exc:
-        erro = str(exc)
-        print(f"[InSight] Gemini falhou; usando fallback. Erro: {erro}", flush=True)
+        erro = _erro_gemini_seguro(exc, gemini_api_key)
+        _log_gemini("falhou; usando fallback", gemini_model, erro)
         return _fallback(texto, erro)
 
 
@@ -354,6 +387,7 @@ def _gerar_conteudo_com_arquivo(client, modelo: str, caminho: str, mime_type: st
             config=types.GenerateContentConfig(
                 temperature=0.2,
                 response_mime_type="application/json",
+                response_schema=AnaliseFeedbackAudio,
             ),
         )
     finally:
@@ -365,14 +399,12 @@ def _gerar_conteudo_com_arquivo(client, modelo: str, caminho: str, mime_type: st
 
 
 def _analisar_audio_por_arquivo(caminho: str, mime_type: str, prompt: str, modelo: str, api_key: str) -> dict:
-    from google import genai
-
-    client = genai.Client(api_key=api_key)
-    resposta = _gerar_conteudo_com_arquivo(client, modelo, caminho, mime_type, prompt)
-    texto_ia = _texto_resposta_gemini(resposta)
-    if not texto_ia.strip():
+    with _criar_cliente_gemini(api_key) as client:
+        resposta = _gerar_conteudo_com_arquivo(client, modelo, caminho, mime_type, prompt)
+    dados = _dados_resposta_gemini(resposta)
+    if not dados:
         raise GeminiAudioError("Gemini nao retornou conteudo para o audio.")
-    return _limpar_json_ia(texto_ia)
+    return dados
 
 
 def _validar_resultado_audio(dados: dict, modelo: str) -> dict:
@@ -411,6 +443,8 @@ def analisar_audio_feedback_ia(audio_bytes: bytes, mime_type: str, nome_arquivo:
     if os.getenv("ENABLE_AUDIO_ANALYSIS", "true").strip().lower() != "true":
         raise GeminiAudioError("Analise de audio desativada por ENABLE_AUDIO_ANALYSIS.")
 
+    modelo = obter_gemini_model()
+    _log_gemini("iniciando analise de audio", modelo)
     gemini_api_key = os.getenv("GEMINI_API_KEY", "")
     if not gemini_api_key:
         raise GeminiAudioError("GEMINI_API_KEY ausente.")
@@ -422,23 +456,14 @@ def analisar_audio_feedback_ia(audio_bytes: bytes, mime_type: str, nome_arquivo:
     if not mime.startswith("audio/") and mime not in {"application/ogg", "video/ogg"}:
         raise GeminiAudioError(f"MIME type nao suportado para audio: {mime or 'ausente'}.")
 
-    modelo = obter_gemini_model()
     prompt = """
 Transcreva e classifique este feedback em audio. Responda somente com JSON valido,
 sem Markdown e sem bloco de codigo. Nao invente conteudo quando o audio estiver
 incompreensivel. Quando nao houver fala reconhecivel, deixe isso claro em
 transcricao e resumo.
 
-Use esta estrutura exata:
-{
-  "transcricao": "Texto integral ou principal do audio",
-  "resumo": "Resumo curto do feedback",
-  "sentimento": "positivo, neutro ou negativo",
-  "categoria": "atendimento, produto, preco, tempo_espera, suporte ou outros",
-  "tags": ["tag1", "tag2"],
-  "emocao": "satisfeito, neutro, frustrado, irritado, triste ou outro",
-  "confianca": 0.0
-}
+Classifique sentimento, categoria e emocao somente entre as opcoes definidas
+pelo esquema de resposta. A confianca deve estar entre 0.0 e 1.0.
 """.strip()
 
     caminhos_temporarios = []
@@ -463,14 +488,17 @@ Use esta estrutura exata:
                 dados = _analisar_audio_por_arquivo(wav, "audio/wav", prompt, modelo, gemini_api_key)
             except Exception as erro_convertido:
                 raise GeminiAudioError(
-                    f"Gemini rejeitou o audio original e a conversao falhou: {erro_convertido}"
+                    "Gemini rejeitou o audio original e a conversao falhou: "
+                    f"{_erro_gemini_seguro(erro_convertido, gemini_api_key)}"
                 ) from erro_original
 
-        return _validar_resultado_audio(dados, modelo)
-    except GeminiAudioError:
-        raise
+        resultado = _validar_resultado_audio(dados, modelo)
+        _log_gemini("analise de audio concluida", modelo)
+        return resultado
     except Exception as exc:
-        raise GeminiAudioError(str(exc)) from exc
+        erro = _erro_gemini_seguro(exc, gemini_api_key)
+        _log_gemini("analise de audio falhou", modelo, erro)
+        raise GeminiAudioError(erro) from exc
     finally:
         try:
             origem.close()
