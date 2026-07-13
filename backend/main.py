@@ -89,6 +89,7 @@ WHATSAPP_API_VERSION = (
 ).strip() or "v25.0"
 WHATSAPP_SEND_MODE = os.getenv("WHATSAPP_SEND_MODE", "mock").strip().lower()
 WHATSAPP_SEND_ENABLED = os.getenv("WHATSAPP_SEND_ENABLED", "false").strip().lower() == "true"
+WHATSAPP_SEND_RESPONSES = os.getenv("WHATSAPP_SEND_RESPONSES", "false").strip().lower() == "true"
 WHATSAPP_AUTO_REPLY = os.getenv("WHATSAPP_AUTO_REPLY", "true").strip().lower() == "true"
 WHATSAPP_VERIFY_SIGNATURE = os.getenv("WHATSAPP_VERIFY_SIGNATURE", "false").strip().lower() == "true"
 META_APP_SECRET = os.getenv("META_APP_SECRET", "")
@@ -171,6 +172,7 @@ async def log_startup():
         f"WHATSAPP_VERIFY_TOKEN={status_env('WHATSAPP_VERIFY_TOKEN')}, "
         f"WHATSAPP_SEND_MODE={WHATSAPP_SEND_MODE}, "
         f"WHATSAPP_SEND_ENABLED={WHATSAPP_SEND_ENABLED}, "
+        f"WHATSAPP_SEND_RESPONSES={WHATSAPP_SEND_RESPONSES}, "
         f"WHATSAPP_VERIFY_SIGNATURE={WHATSAPP_VERIFY_SIGNATURE}"
     )
 
@@ -864,6 +866,16 @@ def enviar_mensagem_whatsapp(
     if not mensagem_limpa:
         raise HTTPException(status_code=400, detail="Mensagem e obrigatoria.")
 
+    if not WHATSAPP_SEND_RESPONSES and not modo_demonstracao:
+        log_insight("Resposta WhatsApp bloqueada por WHATSAPP_SEND_RESPONSES=false.")
+        return resultado_envio_whatsapp(
+            status="desabilitado",
+            telefone=telefone_limpo,
+            modo=modo,
+            categoria="respostas_desabilitadas",
+            motivo="Resposta preparada, mas o envio de respostas esta desabilitado.",
+        )
+
     if not WHATSAPP_SEND_ENABLED and not modo_demonstracao:
         log_insight("Envio WhatsApp desabilitado por configuracao.")
         return resultado_envio_whatsapp(
@@ -1437,6 +1449,15 @@ def responder_fluxo_whatsapp(
     *,
     modo_demonstracao: bool = False,
 ) -> dict:
+    if not WHATSAPP_SEND_RESPONSES:
+        log_insight("Resposta WhatsApp nao encaminhada: WHATSAPP_SEND_RESPONSES=false.")
+        return resultado_envio_whatsapp(
+            status="desabilitado",
+            telefone=normalizar_telefone(telefone),
+            modo=WHATSAPP_SEND_MODE,
+            categoria="respostas_desabilitadas",
+            motivo="Recebimento ativo; respostas externas desabilitadas por configuracao.",
+        )
     if not WHATSAPP_AUTO_REPLY:
         log_insight("Resposta WhatsApp nao enviada: WHATSAPP_AUTO_REPLY=false.")
         return resultado_envio_whatsapp(
@@ -1775,6 +1796,7 @@ def debug_env_whatsapp():
         "WHATSAPP_VERIFY_TOKEN": status_env("WHATSAPP_VERIFY_TOKEN"),
         "WHATSAPP_SEND_MODE": WHATSAPP_SEND_MODE,
         "WHATSAPP_SEND_ENABLED": WHATSAPP_SEND_ENABLED,
+        "WHATSAPP_SEND_RESPONSES": WHATSAPP_SEND_RESPONSES,
         "WHATSAPP_AUTO_REPLY": WHATSAPP_AUTO_REPLY,
         "WHATSAPP_VERIFY_SIGNATURE": WHATSAPP_VERIFY_SIGNATURE,
         "META_APP_SECRET": status_env("META_APP_SECRET"),

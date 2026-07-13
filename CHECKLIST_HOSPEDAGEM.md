@@ -24,6 +24,7 @@
 - [ ] Variaveis Gemini cadastradas
 - [ ] Variaveis WhatsApp cadastradas
 - [ ] `WHATSAPP_SEND_ENABLED=false`
+- [ ] `WHATSAPP_SEND_RESPONSES=false` para modo somente recebimento
 - [ ] `ENABLE_DEBUG_ROUTES=false`
 - [ ] `WHATSAPP_VERIFY_SIGNATURE=false` na publicacao inicial
 - [ ] URL real do Render copiada

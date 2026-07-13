@@ -140,6 +140,7 @@ O serviço usa STARTTLS e timeout de 20 segundos. Confirme que o provedor aceita
 | `WHATSAPP_BUSINESS_ACCOUNT_ID` | ID configurado na Meta |
 | `WHATSAPP_API_VERSION` | `v25.0` |
 | `WHATSAPP_SEND_ENABLED` | **`false`** |
+| `WHATSAPP_SEND_RESPONSES` | **`false`** para modo somente recebimento |
 | `WHATSAPP_SEND_MODE` | `mock` |
 | `WHATSAPP_AUTO_REPLY` | `true` |
 | `WHATSAPP_VERIFY_SIGNATURE` | **`false`** inicialmente |
@@ -151,6 +152,7 @@ Na primeira publicação, mantenha obrigatoriamente:
 
 ```env
 WHATSAPP_SEND_ENABLED=false
+WHATSAPP_SEND_RESPONSES=false
 ENABLE_DEBUG_ROUTES=false
 WHATSAPP_VERIFY_SIGNATURE=false
 ```

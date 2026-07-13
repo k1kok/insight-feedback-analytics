@@ -35,11 +35,14 @@ O feedback inclui `empresa_id` e é inserido em `feedbacks`. Campos novos de IA 
 Variáveis relevantes:
 
 - `WHATSAPP_AUTO_REPLY=true`: permite preparar e encaminhar respostas automáticas.
+- `WHATSAPP_SEND_RESPONSES=false`: ativa o modo somente recebimento e impede que o fluxo encaminhe respostas para a Meta.
 - `WHATSAPP_SEND_ENABLED=false`: controle mestre do envio externo.
 - `WHATSAPP_SEND_MODE=mock`: simulação de desenvolvimento quando o controle mestre está habilitado.
 - `WHATSAPP_SEND_MODE=meta`: usa a WhatsApp Cloud API quando o controle mestre está habilitado.
 
-Com `WHATSAPP_SEND_ENABLED=false`, o webhook continua processando texto/áudio, Gemini/fallback, Supabase e preparação da resposta, mas `resposta_json_http` não é chamada. O resultado usa `status=desabilitado` e `enviado=false`.
+Com `WHATSAPP_SEND_RESPONSES=false`, o webhook continua processando texto/áudio, Gemini/fallback e Supabase, mas interrompe o fluxo antes de chamar `enviar_mensagem_whatsapp`. A própria função de envio também possui uma segunda barreira e não chama `resposta_json_http`. Consultas GET necessárias para baixar áudio recebido da Meta permanecem ativas.
+
+Com `WHATSAPP_SEND_ENABLED=false`, a barreira legada de envio externo também permanece ativa. Para uma apresentação somente recebimento, mantenha as duas variáveis em `false`.
 
 Com `WHATSAPP_SEND_ENABLED=true` e `WHATSAPP_SEND_MODE=mock`, nenhuma chamada externa é feita e o resultado usa `status=simulado`, deixando explícito que não houve envio real.
 
@@ -103,7 +106,7 @@ Depois da liberação e verificação comercial pela Meta:
 2. Configurar `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_VERIFY_TOKEN` e `META_APP_SECRET` somente no backend.
 3. Habilitar `WHATSAPP_VERIFY_SIGNATURE=true`.
 4. Definir `WHATSAPP_SEND_MODE=meta`.
-5. Somente após validar as configurações, definir `WHATSAPP_SEND_ENABLED=true`.
+5. Somente após validar as configurações, definir `WHATSAPP_SEND_ENABLED=true` e `WHATSAPP_SEND_RESPONSES=true`.
 6. Executar um teste controlado e confirmar o `message_id` real e os status recebidos pelo webhook.
 
 ## Testes locais

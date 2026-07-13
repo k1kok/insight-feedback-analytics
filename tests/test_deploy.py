@@ -88,6 +88,7 @@ class DeployTests(unittest.TestCase):
             "SMTP_PASSWORD",
             "GEMINI_API_KEY",
             "WHATSAPP_SEND_ENABLED",
+            "WHATSAPP_SEND_RESPONSES",
             "WHATSAPP_VERIFY_SIGNATURE",
             "META_APP_SECRET",
             "ENABLE_DEBUG_ROUTES",

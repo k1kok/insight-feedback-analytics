@@ -133,6 +133,7 @@ class HostingPreparationTests(unittest.TestCase):
         self.assertIn("startCommand: python -m uvicorn main:app --host 0.0.0.0 --port $PORT", render)
         self.assertIn("healthCheckPath: /health", render)
         self.assertRegex(render, r"(?s)key: WHATSAPP_SEND_ENABLED\s+value: \"false\"")
+        self.assertRegex(render, r"(?s)key: WHATSAPP_SEND_RESPONSES\s+value: \"false\"")
         self.assertRegex(render, r"(?s)key: ENABLE_DEBUG_ROUTES\s+value: \"false\"")
         self.assertRegex(render, r"(?s)key: WHATSAPP_VERIFY_SIGNATURE\s+value: \"false\"")
         self.assertNotIn("COLOCAR_URL_DO_RENDER_AQUI", render)
@@ -186,6 +187,7 @@ class HostingPreparationTests(unittest.TestCase):
             self.assertIn(parte, deploy)
         self.assertIn("deploy\\frontend", deploy)
         self.assertIn("WHATSAPP_SEND_ENABLED=false", deploy)
+        self.assertIn("WHATSAPP_SEND_RESPONSES=false", deploy)
         self.assertIn("- [ ]", checklist)
 
 

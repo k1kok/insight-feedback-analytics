@@ -45,6 +45,9 @@ def resposta_bloqueio_meta():
 class WhatsAppSafetyTests(unittest.TestCase):
     def setUp(self):
         main.WHATSAPP_MESSAGE_IDS_EM_PROCESSAMENTO.clear()
+        envio_respostas = patch.object(main, "WHATSAPP_SEND_RESPONSES", True)
+        envio_respostas.start()
+        self.addCleanup(envio_respostas.stop)
 
     def processar_feedback_com_cliente(self):
         cliente = {

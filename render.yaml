@@ -63,6 +63,8 @@ services:
         value: v25.0
       - key: WHATSAPP_SEND_ENABLED
         value: "false"
+      - key: WHATSAPP_SEND_RESPONSES
+        value: "false"
       - key: WHATSAPP_SEND_MODE
         value: mock
       - key: WHATSAPP_AUTO_REPLY
