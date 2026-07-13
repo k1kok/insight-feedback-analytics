@@ -74,15 +74,22 @@ function normalizarTelefoneWhatsApp(telefone) {
   return numeros.length >= 12 && numeros.length <= 15 ? numeros : "";
 }
 
-function criarLinkWhatsApp(telefone) {
+function criarLinkWhatsApp(telefone, mensagem = "") {
   const numeros = normalizarTelefoneWhatsApp(telefone);
-  return numeros ? `https://wa.me/${numeros}` : "";
+  if (!numeros) return "";
+  const texto = String(mensagem || "").trim();
+  return texto
+    ? `https://wa.me/${numeros}?text=${encodeURIComponent(texto)}`
+    : `https://wa.me/${numeros}`;
 }
 
 function responderFeedbackWhatsApp(idCodificado) {
   const id = decodeURIComponent(String(idCodificado || ""));
   const feedback = encontrarFeedbackPorId(id);
-  const link = criarLinkWhatsApp(feedback?.telefone_cliente || feedback?.telefone);
+  const link = criarLinkWhatsApp(
+    feedback?.telefone_cliente || feedback?.telefone,
+    respostaSugeridaFeedback(feedback)
+  );
   if (!feedback || !link) {
     toast("Telefone do cliente nao informado ou invalido.", "err");
     return false;
@@ -330,7 +337,7 @@ function montarHtmlDetalhesFeedback(feedback) {
 
       ${respostaSugerida ? `
         <section class="modal-section ai-section">
-          <h4>Resposta sugerida pela IA</h4>
+          <h4>Mensagem sugerida</h4>
           <p>${escaparHtml(respostaSugerida)}</p>
         </section>
       ` : ""}

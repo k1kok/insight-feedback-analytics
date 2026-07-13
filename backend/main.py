@@ -1075,21 +1075,23 @@ def analisar_feedback_fallback(mensagem: str, erro: str | None = None) -> dict:
     if not resumo:
         resumo = "Feedback recebido sem detalhes suficientes."
 
-    if sentimento == "positivo":
+    trecho_resposta = re.sub(r"\s+", " ", resumo_base).strip()
+    if len(trecho_resposta) > 110:
+        trecho_resposta = trecho_resposta[:110].rstrip(" ,.;:-") + "..."
+    trecho_resposta = trecho_resposta or "a situacao informada"
+
+    if sentimento == "negativo":
         resposta = (
-            "Obrigado pelo seu feedback! Ficamos felizes em saber que sua "
-            "experiencia foi positiva."
+            f'Ola! Sentimos muito pela situacao relatada: "{trecho_resposta}". '
+            "Vamos verificar o ocorrido com atencao."
         )
-    elif sentimento == "negativo":
+    elif sentimento == "neutro":
         resposta = (
-            "Sentimos muito pela sua experiencia. Vamos analisar o caso com "
-            "atencao e retornar o quanto antes."
+            f'Ola! Obrigado por compartilhar sua mensagem: "{trecho_resposta}". '
+            "Vamos analisar as informacoes com atencao."
         )
     else:
-        resposta = (
-            "Obrigado por compartilhar seu feedback. Vamos avaliar sua mensagem "
-            "e acompanhar a melhor forma de ajudar."
-        )
+        resposta = ""
 
     return {
         "sentimento": sentimento,
@@ -1400,18 +1402,9 @@ def montar_feedback_com_ia(
         try:
             analise = analisar_feedback_ia(mensagem)
         except Exception as erro:
-            analise = {
-                "sentimento": "neutro",
-                "categoria": None,
-                "urgencia": None,
-                "resumo": mensagem[:140],
-                "resumo_ia": mensagem[:140],
-                "resposta_sugerida": None,
-                "cliente_precisa_retorno": False,
-                "ia_modelo": "fallback",
-                "ia_processado_em": datetime.now(timezone.utc).isoformat(),
-                "ia_erro": str(erro),
-            }
+            analise = analisar_feedback_fallback(mensagem, str(erro))
+            analise["resumo_ia"] = analise.get("resumo")
+            analise["cliente_precisa_retorno"] = False
 
     dados = {
         "empresa_id": empresa_id,
@@ -2472,18 +2465,9 @@ def salvar_feedback_manual(
     try:
         analise = analisar_feedback_ia(mensagem)
     except Exception as erro:
-        analise = {
-            "sentimento": "neutro",
-            "categoria": None,
-            "urgencia": None,
-            "resumo": mensagem[:140],
-            "resumo_ia": mensagem[:140],
-            "resposta_sugerida": None,
-            "cliente_precisa_retorno": False,
-            "ia_modelo": "fallback",
-            "ia_processado_em": datetime.now(timezone.utc).isoformat(),
-            "ia_erro": str(erro),
-        }
+        analise = analisar_feedback_fallback(mensagem, str(erro))
+        analise["resumo_ia"] = analise.get("resumo")
+        analise["cliente_precisa_retorno"] = False
     dados_feedback.update({
         "sentimento": feedback.get("sentimento") or analise.get("sentimento") or "neutro",
         "categoria": feedback.get("categoria") or analise.get("categoria"),

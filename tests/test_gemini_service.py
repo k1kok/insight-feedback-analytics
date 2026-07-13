@@ -83,6 +83,71 @@ class GeminiServiceTests(unittest.TestCase):
         self.assertIn(f"modelo={MODELO_ATUAL}", logs)
         self.assertNotIn(CHAVE_TESTE, logs)
 
+    def test_feedback_negativo_gera_resposta_sugerida_especifica(self):
+        contexto, cliente = contexto_cliente()
+        cliente.models.generate_content.return_value = Mock(
+            text=json.dumps({
+                "sentimento": "negativo",
+                "categoria": "prazo",
+                "urgencia": "alta",
+                "resumo_ia": "Cliente relata atraso na entrega do pedido 42.",
+                "resposta_sugerida": (
+                    "Olá! Sentimos muito pelo atraso na entrega do pedido 42. "
+                    "Vamos verificar o ocorrido com atenção."
+                ),
+                "cliente_precisa_retorno": True,
+            }),
+            parsed=None,
+        )
+
+        with (
+            patch.dict(os.environ, {
+                "GEMINI_ENABLED": "true",
+                "GEMINI_API_KEY": CHAVE_TESTE,
+                "GEMINI_MODEL": MODELO_ATUAL,
+            }),
+            patch.object(gemini_service, "_criar_cliente_gemini", return_value=contexto),
+        ):
+            resultado = gemini_service.analisar_feedback_ia(
+                "Meu pedido 42 esta atrasado ha cinco dias."
+            )
+
+        self.assertEqual(resultado["sentimento"], "negativo")
+        self.assertIn("pedido 42", resultado["resposta_sugerida"])
+        self.assertIn("atraso", resultado["resposta_sugerida"])
+
+    def test_feedback_neutro_gera_resposta_sugerida_especifica(self):
+        contexto, cliente = contexto_cliente()
+        cliente.models.generate_content.return_value = Mock(
+            text=json.dumps({
+                "sentimento": "neutro",
+                "categoria": "preco",
+                "urgencia": "baixa",
+                "resumo_ia": "Cliente solicita informação sobre a cobrança de julho.",
+                "resposta_sugerida": (
+                    "Olá! Obrigado pela mensagem sobre a cobrança de julho. "
+                    "Vamos conferir as informações com atenção."
+                ),
+                "cliente_precisa_retorno": True,
+            }),
+            parsed=None,
+        )
+
+        with (
+            patch.dict(os.environ, {
+                "GEMINI_ENABLED": "true",
+                "GEMINI_API_KEY": CHAVE_TESTE,
+                "GEMINI_MODEL": MODELO_ATUAL,
+            }),
+            patch.object(gemini_service, "_criar_cliente_gemini", return_value=contexto),
+        ):
+            resultado = gemini_service.analisar_feedback_ia(
+                "Gostaria de entender a cobranca do mes de julho."
+            )
+
+        self.assertEqual(resultado["sentimento"], "neutro")
+        self.assertIn("cobrança de julho", resultado["resposta_sugerida"])
+
     def test_erro_404_mantem_fallback_e_remove_chave_dos_logs(self):
         contexto, cliente = contexto_cliente()
         erro = errors.APIError(404, {
@@ -113,6 +178,7 @@ class GeminiServiceTests(unittest.TestCase):
             )
 
         self.assertEqual(resultado["ia_modelo"], "fallback")
+        self.assertIn("demorou muito", resultado["resposta_sugerida"])
         self.assertIn("HTTP 404", resultado["ia_erro"])
         self.assertIn("[REDACTED]", resultado["ia_erro"])
         self.assertNotIn(CHAVE_TESTE, resultado["ia_erro"])

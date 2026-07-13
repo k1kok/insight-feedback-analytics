@@ -42,6 +42,7 @@ class AnaliseFeedbackTexto(BaseModel):
     categoria: Literal["atendimento", "prazo", "qualidade", "preco", "sistema", "outro"]
     urgencia: Literal["baixa", "media", "alta"]
     resumo_ia: str
+    resposta_sugerida: str
     cliente_precisa_retorno: bool
 
 
@@ -53,6 +54,7 @@ class AnaliseFeedbackAudio(BaseModel):
     tags: list[str]
     emocao: Literal["satisfeito", "neutro", "frustrado", "irritado", "triste", "outro"]
     confianca: float
+    resposta_sugerida: str
 
 
 def obter_gemini_model() -> str:
@@ -142,6 +144,39 @@ def _normalizar_tags(valor) -> list[str]:
     return tags[:8]
 
 
+def _trecho_feedback(mensagem: str, limite: int = 110) -> str:
+    trecho = re.sub(r"\s+", " ", str(mensagem or "").strip())
+    if len(trecho) > limite:
+        trecho = trecho[:limite].rstrip(" ,.;:-") + "..."
+    return trecho or "a situacao informada"
+
+
+def _resposta_sugerida_fallback(mensagem: str, sentimento: str) -> str:
+    trecho = _trecho_feedback(mensagem)
+    if sentimento == "negativo":
+        return (
+            f'Olá! Sentimos muito pela situação relatada: "{trecho}". '
+            "Vamos verificar o ocorrido com atenção."
+        )
+    if sentimento == "neutro":
+        return (
+            f'Olá! Obrigado por compartilhar sua mensagem: "{trecho}". '
+            "Vamos analisar as informações com atenção."
+        )
+    return ""
+
+
+def _normalizar_resposta_sugerida(
+    valor: str | None,
+    mensagem: str,
+    sentimento: str,
+) -> str:
+    if sentimento not in {"negativo", "neutro"}:
+        return ""
+    resposta = re.sub(r"\s+", " ", str(valor or "").strip())
+    return resposta[:400] if resposta else _resposta_sugerida_fallback(mensagem, sentimento)
+
+
 def _analisar_sentimento_fallback(texto: str) -> str:
     texto_normalizado = str(texto or "").lower()
     palavras_negativas = [
@@ -194,21 +229,7 @@ def _fallback(mensagem: str, erro: str | None = None) -> dict:
     if not resumo:
         resumo = "Feedback recebido sem detalhes suficientes."
 
-    if sentimento == "positivo":
-        resposta = (
-            "Obrigado pelo seu feedback! Ficamos felizes em saber que sua "
-            "experiencia foi positiva."
-        )
-    elif sentimento == "negativo":
-        resposta = (
-            "Sentimos muito pela sua experiencia. Vamos analisar o caso com "
-            "atencao e retornar o quanto antes."
-        )
-    else:
-        resposta = (
-            "Obrigado por compartilhar seu feedback. Vamos avaliar sua mensagem "
-            "e acompanhar a melhor forma de ajudar."
-        )
+    resposta = _resposta_sugerida_fallback(mensagem, sentimento)
 
     cliente_precisa_retorno = urgencia == "alta" or any(
         p in texto
@@ -252,6 +273,10 @@ atendimento, prazo, qualidade, preco, sistema, outro.
 Se a mensagem falar de demora, atraso ou espera, use "prazo" quando o contexto
 for prazo, entrega, fila ou tempo de conclusao; use "atendimento" quando o
 contexto for resposta, suporte ou contato humano.
+Quando o sentimento for negativo ou neutro, preencha resposta_sugerida com uma
+mensagem curta, educada e profissional em portugues brasileiro. A mensagem deve
+se referir ao problema ou assunto real do feedback, sem inventar fatos, prazos ou
+promessas. Quando o sentimento for positivo, use uma string vazia nesse campo.
 
 Feedback: {texto}
 """.strip()
@@ -269,13 +294,19 @@ Feedback: {texto}
             )
         dados = _dados_resposta_gemini(resposta)
         resumo = str(dados.get("resumo_ia") or dados.get("resumo") or texto[:140]).strip()[:300]
+        sentimento = _limitar_opcao(
+            dados.get("sentimento"),
+            {"positivo", "negativo", "neutro"},
+            "neutro",
+        )
+        resposta_sugerida = _normalizar_resposta_sugerida(
+            dados.get("resposta_sugerida"),
+            texto,
+            sentimento,
+        )
         _log_gemini("analise de texto concluida", gemini_model)
         return {
-            "sentimento": _limitar_opcao(
-                dados.get("sentimento"),
-                {"positivo", "negativo", "neutro"},
-                "neutro",
-            ),
+            "sentimento": sentimento,
             "categoria": _limitar_opcao(
                 dados.get("categoria"),
                 CATEGORIAS_TEXTO_VALIDAS,
@@ -288,6 +319,7 @@ Feedback: {texto}
             ),
             "resumo_ia": resumo,
             "resumo": resumo,
+            "resposta_sugerida": resposta_sugerida,
             "cliente_precisa_retorno": bool(dados.get("cliente_precisa_retorno")),
             "ia_modelo": gemini_model,
             "ia_processado_em": datetime.now(timezone.utc).isoformat(),
@@ -421,6 +453,12 @@ def _validar_resultado_audio(dados: dict, modelo: str) -> dict:
     tags = _normalizar_tags(dados.get("tags"))
     confianca = _normalizar_confianca(dados.get("confianca"))
 
+    resposta_sugerida = _normalizar_resposta_sugerida(
+        dados.get("resposta_sugerida"),
+        transcricao,
+        sentimento,
+    )
+
     return {
         "transcricao": transcricao[:4000],
         "resumo": resumo[:300],
@@ -431,7 +469,7 @@ def _validar_resultado_audio(dados: dict, modelo: str) -> dict:
         "emocao": emocao,
         "confianca": confianca,
         "urgencia": "alta" if sentimento == "negativo" and emocao in {"irritado", "frustrado"} else "media",
-        "resposta_sugerida": "",
+        "resposta_sugerida": resposta_sugerida,
         "cliente_precisa_retorno": sentimento == "negativo",
         "ia_modelo": modelo,
         "ia_processado_em": datetime.now(timezone.utc).isoformat(),
@@ -464,6 +502,10 @@ transcricao e resumo.
 
 Classifique sentimento, categoria e emocao somente entre as opcoes definidas
 pelo esquema de resposta. A confianca deve estar entre 0.0 e 1.0.
+Quando o sentimento for negativo ou neutro, preencha resposta_sugerida com uma
+mensagem curta, educada e profissional, baseada no que foi realmente dito no
+audio e sem inventar fatos ou promessas. Para sentimento positivo, use string
+vazia nesse campo.
 """.strip()
 
     caminhos_temporarios = []
