@@ -1,0 +1,6 @@
+.fa-solid,.fa-regular,.fa-brands{display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-family:Arial,sans-serif;font-weight:700;line-height:1}
+.fa-border-all::before{content:"▦"}.fa-comment-dots::before{content:"▤"}.fa-clock::before{content:"◷"}.fa-whatsapp::before{content:"◉"}
+.fa-ellipsis-vertical::before{content:"⋮"}.fa-moon::before{content:"◐"}.fa-sun::before{content:"☀"}.fa-arrow-right-from-bracket::before{content:"↪"}
+.fa-inbox::before{content:"▣"}.fa-face-smile::before{content:"☺"}.fa-triangle-exclamation::before{content:"!"}.fa-circle-half-stroke::before{content:"◒"}
+.fa-lightbulb::before{content:"✦"}.fa-comments::before{content:"▣"}.fa-message::before{content:"✉"}.fa-database::before{content:"▱"}
+.fa-signal::before{content:"▥"}.fa-calendar::before{content:"□"}.fa-chart-line::before{content:"↗"}

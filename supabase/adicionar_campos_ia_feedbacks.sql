@@ -1,0 +1,15 @@
+alter table feedbacks
+add column if not exists telefone text,
+add column if not exists origem text,
+add column if not exists categoria text,
+add column if not exists urgencia text,
+add column if not exists resumo text,
+add column if not exists resumo_ia text,
+add column if not exists resposta_sugerida text,
+add column if not exists cliente_precisa_retorno boolean default false,
+add column if not exists ia_modelo text,
+add column if not exists ia_processado_em timestamptz,
+add column if not exists ia_erro text,
+add column if not exists transcricao_audio text,
+add column if not exists whatsapp_media_id text,
+add column if not exists emocao text;

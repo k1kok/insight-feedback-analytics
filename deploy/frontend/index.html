@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>InSight - Sistema de Avaliação</title>
+  <link rel="stylesheet" href="css/style.css?v=20260712-etapa3-final1">
+  <link rel="stylesheet" href="css/icons.css?v=20260712-etapa3-final1">
+  <link rel="icon" href="assets/IMG-20260527-WA0106.png" type="image/png">
+</head>
+    <body>
+  <div id="toast"></div>
+
+  <main id="landing" class="page active">
+    <nav class="landing-nav">
+      <div class="logo anim-1">
+        <div class="logo-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M20 2H4C2.9 2 2 2.9 2 4V22L6 18H20C21.1 18 22 17.1 22 16V4C22 2.9 21.1 2 20 2Z" fill="white"/></svg>
+        </div>
+        <div class="logo-text">
+          <strong>InSight</strong>
+          <small>Sistema de Avaliação</small>
+        </div>
+      </div>
+      <button class="nav-employee-btn anim-1" type="button" onclick="showPage('auth')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+          <circle cx="12" cy="7" r="4"/>
+        </svg>
+        Sou funcionario
+      </button>
+    </nav>
+
+    <section class="hero-section">
+      <div class="hero-left">
+        <div class="hero-badge anim-1">Sua opiniao e muito importante</div>
+        <h1 class="anim-2">Compartilhe sua<br><span>experiencia</span></h1>
+        <p class="anim-3">Ajude-nos a melhorar nossos servicos. Sua avaliação e fundamental para oferecermos uma experiencia cada vez melhor.</p>
+        <a class="hero-wa-btn anim-4" href="https://wa.me/553197084540?text=Ola!%20Quero%20deixar%20minha%20avalia%C3%A7%C3%A3o%20sobre%20o%20servico." target="_blank" rel="noopener noreferrer">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.04 2a9.9 9.9 0 0 0-8.5 14.98L2 22l5.17-1.49A9.95 9.95 0 1 0 12.04 2Zm5.79 14.05c-.24.67-1.2 1.24-1.85 1.32-.49.07-1.12.1-3.22-.77-2.72-1.12-4.46-3.89-4.59-4.07-.13-.18-1.1-1.46-1.1-2.78 0-1.32.68-1.97.93-2.24.24-.27.53-.34.71-.34h.51c.16.01.39-.06.61.46.24.58.82 2 .89 2.14.07.14.12.31.02.49-.1.19-.15.3-.3.47-.15.17-.31.38-.44.51-.15.15-.31.31-.13.59.18.27.8 1.31 1.72 2.12 1.18 1.05 2.18 1.38 2.49 1.53.31.15.49.13.67-.08.18-.2.77-.89.98-1.2.2-.31.41-.26.69-.15.28.1 1.79.84 2.09.99.31.15.51.23.58.36.07.13.07.75-.17 1.42Z"/></svg>
+          Fazer avaliação pelo WhatsApp
+        </a>
+        <div class="hero-note anim-4">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          Rapido, facil e seguro. Leva menos de 2 minutos.
+        </div>
+      </div>
+
+      <div class="hero-right anim-5">
+        <div class="mock-card-wrap">
+          <div class="mock-badge">Avaliações em tempo real</div>
+          <div class="mock-card">
+            <div class="mock-card-header">
+              <div class="mock-logo-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M20 2H4C2.9 2 2 2.9 2 4V22L6 18H20C21.1 18 22 17.1 22 16V4C22 2.9 21.1 2 20 2Z"/></svg>
+              </div>
+              <div class="mock-card-header-text">
+                <strong>Fluxo de avaliação</strong>
+                <span>Avaliação do cliente</span>
+              </div>
+            </div>
+            <div class="mock-msg-label">Como funciona:</div>
+            <div class="mock-msg-bubble">"Envie sua opiniao pelo WhatsApp de forma rapida e segura."</div>
+            <div class="mock-result">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+              Avaliação recebida no painel
+            </div>
+            <div class="mock-sat-row">
+              Satisfacao em tempo real
+              <div class="mock-sat-bars" aria-hidden="true">
+                <div class="mock-sat-bar green"></div>
+                <div class="mock-sat-bar green"></div>
+                <div class="mock-sat-bar green-light"></div>
+                <div class="mock-sat-bar gray"></div>
+                <div class="mock-sat-bar gray"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="features-section" aria-label="Beneficios">
+      <article class="feature-card anim-2">
+        <div class="feat-icon lightning">01</div>
+        <h3>Rapido e facil</h3>
+        <p>Conheca um fluxo rapido para registrar uma avaliação.</p>
+      </article>
+      <article class="feature-card anim-3">
+        <div class="feat-icon shield">02</div>
+        <h3>Organizado</h3>
+        <p>Os feedbacks ficam concentrados em um painel para consulta e acompanhamento.</p>
+      </article>
+      <article class="feature-card anim-4">
+        <div class="feat-icon chart">03</div>
+        <h3>Impacto real</h3>
+        <p>Sua opiniao ajuda a melhorar continuamente os servicos prestados.</p>
+      </article>
+    </section>
+
+    <section class="cta-section">
+      <div class="cta-banner anim-5">
+        <h2>Pronto para compartilhar sua experiencia?</h2>
+        <p>Clique no botao abaixo para fazer sua avaliação pelo WhatsApp.</p>
+        <a class="cta-wa-btn" href="https://wa.me/553197084540?text=Ola!%20Quero%20deixar%20minha%20avalia%C3%A7%C3%A3o." target="_blank" rel="noopener noreferrer">Fazer avaliação agora</a>
+      </div>
+    </section>
+  </main>
+
+  <section id="auth" class="page auth-page">
+    <div class="auth-left">
+      <div class="auth-logo anim-1">
+        <div class="auth-logo-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path fill="white" d="M20 2H4C2.9 2 2 2.9 2 4V22L6 18H20C21.1 18 22 17.1 22 16V4C22 2.9 21.1 2 20 2Z"/></svg>
+        </div>
+        <div class="auth-logo-text">
+          <strong>InSight</strong>
+          <small>Analise inteligente</small>
+        </div>
+      </div>
+
+      <h2 class="anim-2">Portal do<br>Funcionario</h2>
+      <p class="anim-2">Acesse o sistema de monitoramento e analise de feedbacks dos clientes.</p>
+
+      <div class="auth-features">
+        <div class="auth-feature anim-3">
+          <div class="auth-feature-icon">RT</div>
+          <div class="auth-feature-text">
+            <strong>Analise em tempo real</strong>
+            <span>Monitore a satisfacao dos clientes instantaneamente.</span>
+          </div>
+        </div>
+        <div class="auth-feature anim-4">
+          <div class="auth-feature-icon">BI</div>
+          <div class="auth-feature-text">
+            <strong>Dashboards interativos</strong>
+            <span>Visualize metricas, tendencias e historico.</span>
+          </div>
+        </div>
+        <div class="auth-feature anim-5">
+          <div class="auth-feature-icon">WA</div>
+          <div class="auth-feature-text">
+            <strong>Fluxo de mensagens</strong>
+            <span>Fluxo ilustrativo preparado para a apresentacao.</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="auth-footer anim-5">2026 InSight. Todos os direitos reservados.</div>
+    </div>
+
+    <div class="auth-right">
+      <form class="auth-box" id="loginForm">
+        <h2>Bem-vindo de volta</h2>
+        <p class="subtitle">Faca login para acessar o sistema.</p>
+
+        <div class="field-group">
+          <label class="field-label" for="emailInput">E-mail</label>
+          <div class="field-wrap">
+            <div class="field-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 7L2 7"/></svg>
+            </div>
+            <input class="field-input" type="email" id="emailInput" placeholder="seu@email.com" autocomplete="email" required>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="passInput">Senha</label>
+          <div class="field-wrap">
+            <div class="field-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            </div>
+            <input class="field-input" type="password" id="passInput" placeholder="********" autocomplete="current-password" required>
+          </div>
+        </div>
+
+        <div class="auth-row">
+          <div class="remember-row">
+            <input type="checkbox" id="remember">
+            <label for="remember">Lembrar meu e-mail</label>
+          </div>
+          <a href="#" class="forgot-link" onclick="toast('Recuperacao de senha depende do backend.');return false;">Esqueceu a senha?</a>
+        </div>
+
+        <button class="auth-submit" id="loginBtn" type="submit">Entrar no sistema</button>
+       <p class="auth-hint">Use o e-mail e senha cadastrados no Supabase Auth.</p>
+       <p class="auth-hint">Recebeu o token da empresa? <a href="#cadastro" onclick="window.showPage('cadastro-funcionario');return false;">Cadastrar funcionario</a></p>
+        <a href="#" class="auth-back" onclick="window.showPage('landing');return false;">Voltar para a pagina inicial</a>
+      </form>
+    </div>
+  </section>
+
+  <section id="cadastro-funcionario" class="page auth-page register-page">
+    <div class="auth-left">
+      <div class="auth-logo anim-1">
+        <div class="auth-logo-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path fill="white" d="M20 2H4C2.9 2 2 2.9 2 4V22L6 18H20C21.1 18 22 17.1 22 16V4C22 2.9 21.1 2 20 2Z"/></svg>
+        </div>
+        <div class="auth-logo-text">
+          <strong>InSight</strong>
+          <small>Cadastro de funcionario</small>
+        </div>
+      </div>
+
+      <h2 class="anim-2">Entrada<br>controlada</h2>
+      <p class="anim-2">O cadastro e liberado somente para funcionarios que receberam o CNPJ e o token de cadastro da empresa.</p>
+
+      <div class="auth-features">
+        <div class="auth-feature anim-3">
+          <div class="auth-feature-icon">ID</div>
+          <div class="auth-feature-text">
+            <strong>Vinculo por empresa</strong>
+            <span>O funcionario fica ligado ao CNPJ cadastrado no Supabase.</span>
+          </div>
+        </div>
+        <div class="auth-feature anim-4">
+          <div class="auth-feature-icon">TK</div>
+          <div class="auth-feature-text">
+            <strong>Token de cadastro</strong>
+            <span>Use o CNPJ e o token fornecidos pela empresa.</span>
+          </div>
+        </div>
+        <div class="auth-feature anim-5">
+          <div class="auth-feature-icon">RL</div>
+          <div class="auth-feature-text">
+            <strong>Dados isolados</strong>
+            <span>O funcionario fica associado a empresa correta no backend.</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="auth-footer anim-5">2026 InSight. Todos os direitos reservados.</div>
+    </div>
+
+    <div class="auth-right">
+      <form class="auth-box register-box" id="cadastroFuncionarioForm">
+        <h2>Cadastrar funcionario</h2>
+        <p class="subtitle">Use o CNPJ e o token fornecidos pela sua empresa.</p>
+
+        <div class="register-grid" id="cadastroDadosEtapa">
+          <div class="field-group">
+            <label class="field-label" for="cadastroNome">Nome completo</label>
+            <input class="field-input no-icon" type="text" id="cadastroNome" placeholder="Ex.: Ana Souza" autocomplete="name" required>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="cadastroEmail">E-mail</label>
+            <input class="field-input no-icon" type="email" id="cadastroEmail" placeholder="ana@empresa.com" autocomplete="email" required>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="cadastroSenha">Senha</label>
+            <input class="field-input no-icon" type="password" id="cadastroSenha" placeholder="Minimo 8 caracteres" autocomplete="new-password" minlength="8" required>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="cadastroCargo">Cargo</label>
+            <input class="field-input no-icon" type="text" id="cadastroCargo" placeholder="Ex.: Atendente" required>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="cadastroCnpj">CNPJ da empresa</label>
+            <input class="field-input no-icon" type="text" id="cadastroCnpj" placeholder="00.000.000/0000-00" inputmode="numeric" required>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="cadastroToken">Token de cadastro</label>
+            <input class="field-input no-icon" type="text" id="cadastroToken" placeholder="Token fornecido pela empresa" required>
+          </div>
+        </div>
+
+        <div id="cadastroConfirmacaoEtapa" hidden aria-hidden="true">
+          <p class="auth-hint">
+            Confirmacao enviada para
+            <strong id="cadastroEmailDestino"></strong>.
+          </p>
+          <div class="field-group">
+            <label class="field-label" for="cadastroCodigo">Codigo de confirmacao</label>
+            <input class="field-input no-icon" type="text" id="cadastroCodigo"
+              placeholder="000000" inputmode="numeric" autocomplete="one-time-code"
+              minlength="6" maxlength="6" pattern="[0-9]{6}">
+          </div>
+          <p class="auth-hint">
+            O codigo expira em <span id="cadastroExpiracaoMinutos">15</span> minutos.
+            <a href="#" onclick="window.voltarCadastroDados();return false;">Voltar e corrigir dados</a>
+          </p>
+        </div>
+
+        <button class="auth-submit" id="cadastroFuncionarioBtn" type="submit">Enviar codigo</button>
+        <p class="auth-hint">Ja possui conta? <a href="#login" onclick="window.showPage('auth');return false;">Entrar no sistema</a></p>
+        <a href="#" class="auth-back" onclick="window.showPage('landing');return false;">Voltar para a pagina inicial</a>
+      </form>
+    </div>
+  </section>
+
+  <section id="app" class="page app-page prototype-app">
+    <header class="prototype-header">
+      <div class="logo-area">
+        <img src="assets/logo4.png" alt="Logo InSight" class="logo">
+        <div class="title-area">
+          <h1>Sistema de Analise</h1>
+          <p>Bem vindo, <span id="headerFuncionario">Funcionario</span></p>
+        </div>
+      </div>
+
+      <nav class="tabs" aria-label="Menu do painel">
+        <button class="tab-btn active" id="nav-dashboard" type="button" data-target="dashboard" onclick="showAppPage('dashboard')">
+          <i class="fa-solid fa-border-all" aria-hidden="true"></i> DASHBOARDS
+        </button>
+        <button class="tab-btn" id="nav-feedbacks" type="button" data-target="feedbacks" onclick="showAppPage('feedbacks')">
+          <i class="fa-regular fa-comment-dots" aria-hidden="true"></i> FEEDBACKS
+        </button>
+        <button class="tab-btn" id="nav-historico" type="button" data-target="historico" onclick="showAppPage('historico')">
+          <i class="fa-regular fa-clock" aria-hidden="true"></i> HISTORICO
+        </button>
+        <button class="tab-btn" id="nav-whatsapp" type="button" data-target="whatsapp" onclick="showAppPage('whatsapp')">
+          <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> WHATSAPP
+        </button>
+      </nav>
+
+      <div class="header-right">
+        <div class="user-profile">
+          <div class="avatar" id="appAvatar">F</div>
+          <div class="user-info-header">
+            <span class="user-name" id="appFuncionarioNome">Funcionario</span>
+            <span class="user-role" id="appFuncionarioCargo">Administrador</span>
+          </div>
+        </div>
+
+        <div class="menu-area">
+          <button id="menu-btn" class="icon-btn" type="button" aria-label="Abrir menu"><i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i></button>
+          <div id="dropdown" class="dropdown-menu">
+            <button id="theme-toggle" type="button"><i class="fa-solid fa-moon" aria-hidden="true"></i> Alternar Tema</button>
+            <button id="logout" type="button" onclick="logoutUsuario()"><i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i> Sair</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="prototype-main">
+      <section id="app-dashboard" class="tab-content active">
+        <div class="dashboard-container animate-item">
+          <div class="dashboard-intro">
+            <div>
+              <span class="eyebrow">Visao geral do atendimento</span>
+              <h2>Painel de Monitoramento</h2>
+              <p>Acompanhe feedbacks, sentimentos e mensagens recebidas em tempo real.</p>
+            </div>
+            <div class="period-filter" aria-label="Filtro visual de periodo">
+              <button class="period-btn active" type="button">Hoje</button>
+              <button class="period-btn" type="button">7 dias</button>
+              <button class="period-btn" type="button">30 dias</button>
+              <button class="period-btn" type="button">Este mes</button>
+            </div>
+          </div>
+
+          <div class="dashboard-wrapper">
+            <div class="kpi-side">
+              <div class="card kpi-card kpi-total">
+                <div class="kpi-topline">
+                  <div class="kpi-icon blue"><i class="fa-solid fa-inbox" aria-hidden="true"></i></div>
+                  <span class="kpi-sub positive" id="statGrowth">-</span>
+                </div>
+                <h2 id="statTotal">0</h2>
+                <p>Total de feedbacks</p>
+                <small>Registros recebidos no painel</small>
+              </div>
+              <div class="card kpi-card kpi-positive">
+                <div class="kpi-topline">
+                  <div class="kpi-icon green"><i class="fa-solid fa-face-smile" aria-hidden="true"></i></div>
+                  <span class="kpi-sub positive" id="statSatChange">-</span>
+                </div>
+                <h2 id="statSat">0</h2>
+                <p>Positivos</p>
+                <small>Clientes satisfeitos com o atendimento</small>
+              </div>
+              <div class="card kpi-card kpi-negative">
+                <div class="kpi-topline">
+                  <div class="kpi-icon red"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i></div>
+                  <span class="kpi-sub negative" id="statNegChange">-</span>
+                </div>
+                <h2 id="statActive">0</h2>
+                <p>Negativos</p>
+                <small>Casos que precisam de acompanhamento</small>
+              </div>
+              <div class="card kpi-card kpi-neutral">
+                <div class="kpi-topline">
+                  <div class="kpi-icon orange"><i class="fa-solid fa-circle-half-stroke" aria-hidden="true"></i></div>
+                  <span class="kpi-sub" id="statNeuChange">-</span>
+                </div>
+                <h2 id="statNeg">0</h2>
+                <p>Neutros</p>
+                <small>Mensagens informativas ou em avaliação</small>
+              </div>
+            </div>
+
+            <div class="charts-side">
+              <div class="card chart-card">
+                <div class="chart-card-header">
+                  <div>
+                    <h3>Distribuicao de sentimentos</h3>
+                    <p>Proporcao dos feedbacks classificados</p>
+                  </div>
+                  <span class="chart-pill">Atualizado agora</span>
+                </div>
+                <div class="chart-area">
+                  <canvas id="myPieChart"></canvas>
+                </div>
+              </div>
+              <div class="card chart-card">
+                <div class="chart-card-header">
+                  <div>
+                    <h3>Evolucao por periodo</h3>
+                    <p>Volume por dia a partir dos feedbacks</p>
+                  </div>
+                  <span class="chart-pill">Dados reais</span>
+                </div>
+                <div class="chart-area">
+                  <canvas id="myBarChart"></canvas>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="dashboard-bottom-grid">
+            <div class="card insight-panel">
+              <div class="panel-heading">
+                <div>
+                  <h3>Acoes recomendadas</h3>
+                  <p>Pontos gerados a partir dos feedbacks recebidos.</p>
+                </div>
+                <i class="fa-solid fa-lightbulb" aria-hidden="true"></i>
+              </div>
+              <div class="insight-list" id="insightList"></div>
+            </div>
+
+            <div class="card insight-panel monthly-panel">
+              <div class="panel-heading">
+                <div>
+                  <h3>Analise mensal</h3>
+                  <p>Comparativo de qualidade dos feedbacks por mes.</p>
+                </div>
+                <i class="fa-solid fa-chart-line" aria-hidden="true"></i>
+              </div>
+              <div class="monthly-summary" id="monthlySummary"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="app-feedbacks" class="tab-content">
+        <div class="section-title animate-item">
+          <h2>Feedbacks dos Clientes</h2>
+          <p>Registros organizados por sentimento, status e canal de origem.</p>
+        </div>
+
+        <div class="controls animate-item">
+          <div class="filter-buttons">
+            <button class="filter-btn active" type="button" data-filter="todos" onclick="filtrarFeedbacks('todos', this)">Todos</button>
+            <button class="filter-btn" type="button" data-filter="positivo" onclick="filtrarFeedbacks('positivo', this)">Positivo</button>
+            <button class="filter-btn" type="button" data-filter="negativo" onclick="filtrarFeedbacks('negativo', this)">Negativo</button>
+            <button class="filter-btn" type="button" data-filter="neutro" onclick="filtrarFeedbacks('neutro', this)">Neutro</button>
+          </div>
+          <span class="results-text" id="feedback-count">0 exibido(s)</span>
+          <span class="results-text hidden-counter" id="fbTotal">0</span>
+          <span class="results-text hidden-counter" id="filterCount"></span>
+          <span class="nav-badge hidden-counter" id="fbBadge">0</span>
+        </div>
+
+        <div class="feedback-container animate-item">
+          <div class="card-list" id="feedback-list">
+            <div class="empty-state">Nenhum feedback recebido ainda.</div>
+          </div>
+        </div>
+      </section>
+
+      <section id="app-historico" class="tab-content">
+        <div class="section-title animate-item">
+          <h2>Historico de Mensagens</h2>
+          <p>Pesquise por cliente, telefone, canal ou conteudo da mensagem.</p>
+        </div>
+
+        <div class="controls animate-item">
+          <div class="search-group">
+            <input type="search" id="historySearch" class="search-bar" placeholder="BUSCAR POR NOME, TELEFONE OU MENSAGEM">
+            <button class="btn-atualizar" type="button" onclick="carregarHistorico()">Atualizar</button>
+          </div>
+          <span class="results-text" id="historico-count">0 exibido(s)</span>
+        </div>
+
+        <div class="feedback-container animate-item">
+          <div class="card-list" id="historico-list">
+            <div class="empty-state">Nenhuma mensagem encontrada.</div>
+          </div>
+        </div>
+      </section>
+
+      <section id="app-whatsapp" class="tab-content">
+        <div class="section-title animate-item">
+          <h2>Painel de Controle</h2>
+          <p>Estado dos recursos do InSight e acompanhamento operacional.</p>
+        </div>
+
+        <div class="wa-top-grid">
+          <div class="card wa-stat animate-item">
+            <h3><i class="fa-solid fa-server" aria-hidden="true"></i></h3>
+            <p class="stat-title">Backend</p>
+            <strong class="integration-status status-pending" id="systemBackendStatus">Verificando</strong>
+            <p class="stat-date">Endpoint central configurado com seguranca</p>
+          </div>
+          <div class="card wa-stat animate-item">
+            <h3><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i></h3>
+            <p class="stat-title">Inteligencia artificial</p>
+            <strong class="integration-status">Configurada</strong>
+            <p class="stat-date">Gemini com fallback local seguro</p>
+          </div>
+          <div class="card wa-stat animate-item">
+            <h3><i class="fa-solid fa-database" aria-hidden="true"></i></h3>
+            <p class="stat-title">Banco de dados</p>
+            <strong class="integration-status status-pending" id="systemDatabaseStatus">Aguardando login</strong>
+            <p class="stat-date">Conexao confirmada ao carregar feedbacks</p>
+          </div>
+          <div class="card wa-stat animate-item">
+            <h3><i class="fa-regular fa-envelope" aria-hidden="true"></i></h3>
+            <p class="stat-title">E-mail</p>
+            <strong class="integration-status status-neutral">Configurado no backend</strong>
+            <p class="stat-date">Utilizado na confirmacao de cadastro</p>
+          </div>
+          <div class="card wa-stat wa-meta-limitation animate-item">
+            <h3><i class="fa-brands fa-whatsapp" aria-hidden="true"></i></h3>
+            <p class="stat-title">WhatsApp Cloud API</p>
+            <strong class="integration-status status-warning">Integracao implementada</strong>
+            <p class="stat-date">O envio automatico externo esta temporariamente indisponivel devido a verificacao comercial da conta Meta.</p>
+          </div>
+          <div class="card wa-stat animate-item">
+            <h3><i class="fa-regular fa-message" aria-hidden="true"></i></h3>
+            <p class="stat-title">Feedbacks recebidos hoje</p>
+            <h2 id="waMsgsToday">0</h2>
+            <p class="stat-date" id="waMsgsChange">Recebidos hoje</p>
+          </div>
+          <div class="card wa-stat animate-item">
+            <h3><i class="fa-solid fa-thumbtack" aria-hidden="true"></i></h3>
+            <p class="stat-title">Urgentes fixados</p>
+            <h2 id="waMsgsTotal">0</h2>
+            <p class="stat-date" id="waDeviceName">Aguardando atualizacao</p>
+          </div>
+        </div>
+
+        <div class="wa-bottom-grid">
+          <div class="card wa-panel animate-item">
+            <h4>Feedbacks urgentes</h4>
+            <div class="wa-messages-list urgent-list" id="waUrgentList">
+              <div class="empty-state">Nenhum feedback urgente fixado.</div>
+            </div>
+          </div>
+
+          <div class="card wa-panel ideas-panel animate-item">
+            <h4>Bloco de ideias</h4>
+            <div class="idea-editor">
+              <label for="urgentIdeaText">Ideias, solucoes e proximos passos</label>
+              <textarea id="urgentIdeaText" rows="6" placeholder="Ex.: Responder cliente, verificar pedido, combinar retorno com a equipe..."></textarea>
+              <div class="idea-actions">
+                <button class="btn-primary" type="button" onclick="salvarIdeiaUrgente()">Salvar ideia</button>
+                <button class="btn-secondary" type="button" onclick="limparCampoIdeiaUrgente()">Limpar</button>
+              </div>
+            </div>
+            <div class="ideas-list" id="urgentIdeasList">
+              <div class="empty-state">Nenhuma ideia salva ainda.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </section>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script src="js/config.js?v=20260712-etapa3-final1"></script>
+<script src="js/api.js?v=20260712-etapa3-final1"></script>
+<script src="js/auth.js?v=20260712-etapa3-final1"></script>
+<script src="js/messages.js?v=20260712-etapa3-final1"></script>
+<script src="js/history.js?v=20260712-etapa3-final1"></script>
+<script src="js/feedbacks.js?v=20260712-etapa3-final1"></script>
+<script src="js/dashboard.js?v=20260712-etapa3-final1"></script>
+<script src="js/whatsapp.js?v=20260712-etapa3-final1"></script>
+<script src="js/app.js?v=20260712-etapa3-final1"></script>
+
+</body>
+</html>
