@@ -20,10 +20,6 @@ CLIENTE_TESTE = {
     "nome": "Cliente Apresentacao",
     "local_atendimento": "Unidade Teste",
 }
-SESSAO_CONCLUIDA = {
-    "etapa": "concluido",
-    "dados_temp": {"cliente_id": CLIENTE_TESTE["id"]},
-}
 ANALISE_TEXTO = {
     "sentimento": "positivo",
     "categoria": "atendimento",
@@ -112,7 +108,51 @@ class WhatsAppReceiveOnlyTests(unittest.TestCase):
         self.assertEqual(resultado["categoria"], "respostas_desabilitadas")
         self.assertFalse(resultado["enviado"])
 
-    def test_texto_recebido_e_analisado_salvo_sem_chamar_envio(self):
+    def test_primeiro_texto_de_telefone_desconhecido_vira_feedback_com_nome_automatico(self):
+        mensagem = {
+            "from": TELEFONE_TESTE,
+            "id": "wamid.receive-only-primeiro-texto",
+            "timestamp": "1783900799",
+            "type": "text",
+            "text": {"body": "Ola"},
+        }
+
+        with (
+            patch.object(main, "EMPRESA_ID_DEFAULT", EMPRESA_TESTE),
+            patch.object(main, "WHATSAPP_SEND_RESPONSES", False),
+            patch.object(main, "WHATSAPP_SEND_ENABLED", True),
+            patch.object(main, "WHATSAPP_SEND_MODE", "meta"),
+            patch.object(main, "WHATSAPP_AUTO_REPLY", True),
+            patch.object(main, "WHATSAPP_VERIFY_SIGNATURE", False),
+            patch.object(main, "buscar_feedback_por_id", return_value=None),
+            patch.object(main, "buscar_cliente_whatsapp", return_value=None),
+            patch.object(main, "buscar_sessao_whatsapp") as buscar_sessao,
+            patch.object(main, "salvar_sessao_whatsapp") as salvar_sessao,
+            patch.object(main, "salvar_cliente_whatsapp") as salvar_cliente,
+            patch.object(main, "analisar_feedback_ia", return_value=ANALISE_TEXTO) as analisar,
+            patch.object(main, "salvar_feedback_whatsapp", side_effect=salvar_com_id) as salvar,
+            patch.object(main, "enviar_mensagem_whatsapp") as enviar,
+            patch.object(main, "resposta_json_http") as graph_post,
+        ):
+            resposta = self.client.post("/webhook/whatsapp", json=payload_meta(mensagem))
+
+        self.assertEqual(resposta.status_code, 200)
+        self.assertEqual(resposta.json(), {"ok": True})
+        analisar.assert_called_once_with("Ola")
+        salvar.assert_called_once()
+        feedback = salvar.call_args.args[0]
+        self.assertEqual(feedback["mensagem"], "Ola")
+        self.assertEqual(feedback["cliente"], "Cliente WhatsApp")
+        self.assertIsNone(feedback["cliente_id"])
+        self.assertEqual(feedback["telefone"], TELEFONE_TESTE)
+        self.assertEqual(feedback["origem"], "whatsapp")
+        buscar_sessao.assert_not_called()
+        salvar_sessao.assert_not_called()
+        salvar_cliente.assert_not_called()
+        enviar.assert_not_called()
+        graph_post.assert_not_called()
+
+    def test_texto_de_cliente_existente_mantem_nome_e_e_salvo_sem_envio(self):
         mensagem = {
             "from": TELEFONE_TESTE,
             "id": "wamid.receive-only-texto",
@@ -129,9 +169,9 @@ class WhatsAppReceiveOnlyTests(unittest.TestCase):
             patch.object(main, "WHATSAPP_AUTO_REPLY", True),
             patch.object(main, "WHATSAPP_VERIFY_SIGNATURE", False),
             patch.object(main, "buscar_feedback_por_id", return_value=None),
-            patch.object(main, "buscar_sessao_whatsapp", return_value=SESSAO_CONCLUIDA),
+            patch.object(main, "buscar_sessao_whatsapp") as buscar_sessao,
             patch.object(main, "buscar_cliente_whatsapp", return_value=CLIENTE_TESTE),
-            patch.object(main, "salvar_sessao_whatsapp"),
+            patch.object(main, "salvar_sessao_whatsapp") as salvar_sessao,
             patch.object(main, "analisar_feedback_ia", return_value=ANALISE_TEXTO) as analisar,
             patch.object(main, "salvar_feedback_whatsapp", side_effect=salvar_com_id) as salvar,
             patch.object(main, "enviar_mensagem_whatsapp") as enviar,
@@ -147,11 +187,15 @@ class WhatsAppReceiveOnlyTests(unittest.TestCase):
         self.assertEqual(feedback["empresa_id"], EMPRESA_TESTE)
         self.assertEqual(feedback["origem"], "whatsapp")
         self.assertEqual(feedback["tipo"], "text")
+        self.assertEqual(feedback["cliente"], CLIENTE_TESTE["nome"])
+        self.assertEqual(feedback["cliente_id"], CLIENTE_TESTE["id"])
         self.assertEqual(feedback["ia_modelo"], "gemini-teste")
+        buscar_sessao.assert_not_called()
+        salvar_sessao.assert_not_called()
         enviar.assert_not_called()
         graph_post.assert_not_called()
 
-    def test_audio_recebido_baixado_analisado_salvo_sem_chamar_envio(self):
+    def test_primeiro_audio_de_telefone_desconhecido_vira_feedback_sem_envio(self):
         mensagem = {
             "from": TELEFONE_TESTE,
             "id": "wamid.receive-only-audio",
@@ -180,9 +224,9 @@ class WhatsAppReceiveOnlyTests(unittest.TestCase):
             patch.object(main, "WHATSAPP_VERIFY_SIGNATURE", False),
             patch.object(main, "ENABLE_AUDIO_ANALYSIS", True),
             patch.object(main, "buscar_feedback_por_id", return_value=None),
-            patch.object(main, "buscar_sessao_whatsapp", return_value=SESSAO_CONCLUIDA),
-            patch.object(main, "buscar_cliente_whatsapp", return_value=CLIENTE_TESTE),
-            patch.object(main, "salvar_sessao_whatsapp"),
+            patch.object(main, "buscar_sessao_whatsapp") as buscar_sessao,
+            patch.object(main, "buscar_cliente_whatsapp", return_value=None),
+            patch.object(main, "salvar_sessao_whatsapp") as salvar_sessao,
             patch.object(main, "consultar_midia_whatsapp", return_value={
                 "url": "https://midia.meta.test/audio",
                 "mime_type": "audio/ogg",
@@ -207,8 +251,14 @@ class WhatsAppReceiveOnlyTests(unittest.TestCase):
         feedback = salvar.call_args.args[0]
         self.assertEqual(feedback["empresa_id"], EMPRESA_TESTE)
         self.assertEqual(feedback["tipo"], "audio")
+        self.assertEqual(feedback["cliente"], "Cliente WhatsApp")
+        self.assertIsNone(feedback["cliente_id"])
+        self.assertEqual(feedback["telefone"], TELEFONE_TESTE)
+        self.assertEqual(feedback["origem"], "whatsapp")
         self.assertEqual(feedback["transcricao_audio"], "O atendimento foi excelente.")
         self.assertEqual(feedback["whatsapp_media_id"], "media-audio-teste")
+        buscar_sessao.assert_not_called()
+        salvar_sessao.assert_not_called()
         enviar.assert_not_called()
         graph_post.assert_not_called()
 

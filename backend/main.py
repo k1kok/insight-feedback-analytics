@@ -1491,6 +1491,14 @@ def responder_fluxo_whatsapp(
         )
 
 
+def fluxo_conversacional_whatsapp_habilitado() -> bool:
+    return bool(
+        WHATSAPP_SEND_RESPONSES
+        and WHATSAPP_SEND_ENABLED
+        and WHATSAPP_AUTO_REPLY
+    )
+
+
 def processar_mensagem_whatsapp(mensagem: dict) -> dict:
     empresa_id = mensagem.get("empresa_id") or EMPRESA_ID_DEFAULT
     telefone = normalizar_telefone(mensagem.get("telefone"))
@@ -1546,6 +1554,54 @@ def processar_mensagem_whatsapp(mensagem: dict) -> dict:
 
     if not texto:
         raise HTTPException(status_code=400, detail="Mensagem vazia recebida.")
+
+    if not fluxo_conversacional_whatsapp_habilitado():
+        cliente = buscar_cliente_whatsapp(empresa_id, telefone)
+        if not cliente:
+            cliente = {
+                "id": None,
+                "nome": "Cliente WhatsApp",
+                "telefone": telefone,
+                "local_atendimento": None,
+            }
+
+        feedback_salvo = salvar_feedback_whatsapp(montar_feedback_com_ia(
+            empresa_id=empresa_id,
+            telefone=telefone,
+            mensagem=texto,
+            tipo=tipo,
+            cliente=cliente,
+            data=mensagem.get("data"),
+            analise_previa=analise_previa,
+            whatsapp_message_id=whatsapp_message_id,
+            extras=extras_feedback,
+            origem=origem_feedback,
+        ))
+        log_insight(
+            "Feedback WhatsApp processado e salvo no modo somente recebimento: "
+            f"telefone={telefone}, tipo={tipo}, "
+            f"cliente_cadastrado={bool(cliente.get('id'))}."
+        )
+        envio = resultado_envio_whatsapp(
+            status="desabilitado",
+            telefone=telefone,
+            modo=WHATSAPP_SEND_MODE,
+            categoria="respostas_desabilitadas",
+            motivo="Recebimento ativo; nenhuma resposta externa foi preparada ou enviada.",
+        )
+        return {
+            "processado": True,
+            "telefone": telefone,
+            "empresa_id": empresa_id,
+            "acao": "feedback_salvo_somente_recebimento",
+            "etapa": None,
+            "cliente": cliente,
+            "feedback": feedback_salvo,
+            "feedback_salvo": bool(feedback_salvo),
+            "resposta_cliente": None,
+            "auto_reply": False,
+            "envio_whatsapp": envio,
+        }
 
     texto_e_feedback = mensagem_deve_ser_feedback(texto, tipo)
     sessao = buscar_sessao_whatsapp(empresa_id, telefone)
