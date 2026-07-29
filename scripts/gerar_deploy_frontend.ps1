@@ -24,6 +24,7 @@ $Files = @(
     "cadastro.html",
     "dashboard.html",
     "feedback.html",
+    "redefinir-senha.html",
     "_redirects",
     "_headers"
 )

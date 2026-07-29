@@ -12,4 +12,5 @@ add column if not exists ia_processado_em timestamptz,
 add column if not exists ia_erro text,
 add column if not exists transcricao_audio text,
 add column if not exists whatsapp_media_id text,
-add column if not exists emocao text;
+add column if not exists emocao text,
+add column if not exists tags text[] default '{}';

@@ -78,7 +78,7 @@ class PasswordRecoveryBackendTests(unittest.TestCase):
 
         reset.assert_called_once_with(
             "pessoa@example.com",
-            {"redirect_to": "https://1nsight.netlify.app/redefinir-senha.html"},
+            {"redirect_to": main.RECUPERACAO_SENHA_REDIRECT_URL},
         )
         self.assertEqual(resposta["mensagem"], main.MENSAGEM_RECUPERACAO_NEUTRA)
 

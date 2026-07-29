@@ -135,7 +135,17 @@ CADASTRO_CODIGO_SECRET = (
     or os.getenv("JWT_SECRET")
     or ""
 )
-RECUPERACAO_SENHA_REDIRECT_URL = "https://1nsight.netlify.app/redefinir-senha.html"
+FRONTEND_PUBLIC_URL = next(
+    (
+        origem.strip().rstrip("/")
+        for origem in os.getenv("FRONTEND_URL", "").split(",")
+        if origem.strip().startswith(("http://", "https://"))
+    ),
+    "http://127.0.0.1:5500",
+)
+RECUPERACAO_SENHA_REDIRECT_URL = (
+    f"{FRONTEND_PUBLIC_URL}/redefinir-senha.html"
+)
 MENSAGEM_RECUPERACAO_NEUTRA = (
     "Se o e-mail estiver cadastrado, você receberá as instruções para redefinir sua senha."
 )
@@ -190,6 +200,24 @@ def mascarar_email(email: str | None) -> str:
         return "ausente"
     usuario, dominio = texto.split("@", 1)
     return f"{usuario[:1] or '*'}***@{dominio}"
+
+
+def mascarar_telefone(telefone: str | None) -> str:
+    digitos = re.sub(r"\D", "", str(telefone or ""))
+    if not digitos:
+        return "ausente"
+    if len(digitos) <= 4:
+        return "*" * len(digitos)
+    return f"{digitos[:2]}***{digitos[-4:]}"
+
+
+def mascarar_identificador(valor: str | None) -> str:
+    texto = str(valor or "").strip()
+    if not texto:
+        return "ausente"
+    if len(texto) <= 10:
+        return "***"
+    return f"{texto[:5]}...{texto[-4:]}"
 
 
 def log_cadastro(etapa: str, inicio: float, *, resultado: str | None = None) -> None:
@@ -251,8 +279,8 @@ async def log_startup():
         f"BREVO_API_KEY={status_env('BREVO_API_KEY')} "
         f"CADASTRO_CODIGO_SECRET={status_env('CADASTRO_CODIGO_SECRET')}"
     )
-    log_insight(f"Arquivo main carregado: {Path(__file__).resolve()}")
-    log_insight(f"Arquivo .env carregado de: {ENV_PATH}")
+    log_insight("Modulo principal carregado.")
+    log_insight("Configuracao local carregada quando backend/.env esta presente.")
     log_insight(f"Rotas de diagnostico/webhook registradas: {', '.join(rotas)}")
     log_insight(
         "WhatsApp env: "
@@ -329,6 +357,24 @@ class SimularConversaPayload(BaseModel):
     telefone: str
     mensagem: str
     nome_contato: str | None = None
+
+
+class FeedbackPayload(BaseModel):
+    cliente: str | None = None
+    nome: str | None = None
+    telefone: str | None = None
+    telefone_cliente: str | None = None
+    mensagem: str
+    sentimento: str | None = None
+    categoria: str | None = None
+    urgencia: str | None = None
+    resumo: str | None = None
+    resumo_ia: str | None = None
+    resposta_sugerida: str | None = None
+    cliente_precisa_retorno: bool | None = None
+    tipo: str | None = "texto"
+    origem: str | None = "formulario"
+    data: str | None = None
 
 
 def exigir_supabase():
@@ -1354,8 +1400,9 @@ def enviar_mensagem_whatsapp(
     try:
         log_insight(
             "Enviando resposta WhatsApp pela Meta: "
-            f"destinatario={telefone_limpo}, "
-            f"phone_number_id={WHATSAPP_PHONE_NUMBER_ID}, "
+            f"destinatario={mascarar_telefone(telefone_limpo)}, "
+            "phone_number_id="
+            f"{mascarar_identificador(WHATSAPP_PHONE_NUMBER_ID)}, "
             f"graph_version={WHATSAPP_API_VERSION}"
         )
         resposta_meta = resposta_json_http(
@@ -1380,8 +1427,8 @@ def enviar_mensagem_whatsapp(
             raise ValueError(falha["motivo"])
         log_insight(
             "Meta aceitou envio WhatsApp: "
-            f"destinatario={telefone_limpo}, "
-            f"message_id={message_id or 'ausente'}, "
+            f"destinatario={mascarar_telefone(telefone_limpo)}, "
+            f"message_id={mascarar_identificador(message_id)}, "
             "aguardando status via webhook."
         )
         log = registrar_envio_whatsapp(
@@ -1601,7 +1648,10 @@ def buscar_feedback_por_id(feedback_id: str | None) -> dict | None:
         )
         return resposta.data[0] if resposta.data else None
     except Exception as erro:
-        log_insight(f"Falha ao verificar duplicidade do feedback WhatsApp: {erro}")
+        log_insight(
+            "Falha ao verificar duplicidade do feedback WhatsApp: "
+            f"{type(erro).__name__}"
+        )
         return None
 
 
@@ -1868,9 +1918,9 @@ def responder_fluxo_whatsapp(
         )
     log_insight(
         "Resposta WhatsApp preparada: "
-        f"destinatario={normalizar_telefone(telefone)}, "
+        f"destinatario={mascarar_telefone(telefone)}, "
         f"modo={WHATSAPP_SEND_MODE}, "
-        f"texto={mensagem[:180]!r}"
+        f"caracteres={len(str(mensagem or ''))}"
     )
     try:
         return enviar_mensagem_whatsapp(
@@ -1919,7 +1969,10 @@ def processar_mensagem_whatsapp(mensagem: dict) -> dict:
         raise HTTPException(status_code=400, detail="Telefone e obrigatorio.")
 
     if whatsapp_message_id and not marcar_mensagem_whatsapp_em_processamento(whatsapp_message_id):
-        log_insight(f"Mensagem WhatsApp duplicada em processamento ignorada: {whatsapp_message_id}")
+        log_insight(
+            "Mensagem WhatsApp duplicada em processamento ignorada: "
+            f"{mascarar_identificador(whatsapp_message_id)}"
+        )
         return {
             "telefone": telefone,
             "empresa_id": empresa_id,
@@ -1929,7 +1982,10 @@ def processar_mensagem_whatsapp(mensagem: dict) -> dict:
 
     feedback_existente = buscar_feedback_por_id(feedback_id)
     if feedback_existente:
-        log_insight(f"Mensagem WhatsApp duplicada ignorada: {whatsapp_message_id}")
+        log_insight(
+            "Mensagem WhatsApp duplicada ignorada: "
+            f"{mascarar_identificador(whatsapp_message_id)}"
+        )
         return {
             "telefone": telefone,
             "empresa_id": empresa_id,
@@ -1978,7 +2034,7 @@ def processar_mensagem_whatsapp(mensagem: dict) -> dict:
         ))
         log_insight(
             "Feedback WhatsApp processado e salvo no modo somente recebimento: "
-            f"telefone={telefone}, tipo={tipo}, "
+            f"telefone={mascarar_telefone(telefone)}, tipo={tipo}, "
             f"cliente_cadastrado={bool(cliente.get('id'))}."
         )
         envio = resultado_envio_whatsapp(
@@ -2014,13 +2070,13 @@ def processar_mensagem_whatsapp(mensagem: dict) -> dict:
 
     log_insight(
         "Fluxo WhatsApp: "
-        f"telefone={telefone}, "
+        f"telefone={mascarar_telefone(telefone)}, "
         f"tipo={tipo}, "
         f"etapa_atual={etapa}, "
         f"cliente_cadastrado={bool(cliente)}, "
         f"mensagem_e_feedback={texto_e_feedback}, "
-        f"message_id={whatsapp_message_id or 'ausente'}, "
-        f"texto={texto[:160]!r}"
+        f"message_id={mascarar_identificador(whatsapp_message_id)}, "
+        f"caracteres={len(texto)}"
     )
 
     if etapa == "aguardando_nome":
@@ -2541,7 +2597,7 @@ def redefinir_senha(payload: RedefinirSenhaPayload):
 
     return {
         "mensagem": "Senha atualizada com sucesso. Faca login com a nova senha.",
-        "redirecionar_para": "https://1nsight.netlify.app/index.html#login",
+        "redirecionar_para": f"{FRONTEND_PUBLIC_URL}/index.html#login",
     }
 
 
@@ -2870,7 +2926,7 @@ async def verificar_webhook(request: Request):
         f"mode={mode!r}, "
         f"verify_token={mascarar_valor(token)}, "
         f"bate_com_env={token_confere}, "
-        f"challenge={challenge!r}"
+        f"challenge={'presente' if challenge else 'ausente'}"
     )
 
     if mode == "subscribe" and token_confere and challenge:
@@ -2913,10 +2969,10 @@ def processar_mensagens_webhook_whatsapp(mensagens: list[dict]) -> None:
             if mensagem.get("tipo") == "audio" and resultado.get("feedback"):
                 log_insight("[WHATSAPP AUDIO] Feedback salvo")
         except Exception as erro:
-            detalhe = getattr(erro, "detail", None) or str(erro)
             log_insight(
                 "Erro ao processar mensagem WhatsApp "
-                f"de {mensagem.get('telefone')!r}: {detalhe}"
+                f"de {mascarar_telefone(mensagem.get('telefone'))}: "
+                f"{type(erro).__name__}"
             )
 
     log_insight(
@@ -2965,7 +3021,10 @@ async def receber_mensagem_whatsapp(
     except HTTPException:
         raise
     except Exception as erro:
-        log_insight(f"Erro ao ler JSON do webhook WhatsApp: {erro}")
+        log_insight(
+            "Erro ao ler JSON do webhook WhatsApp: "
+            f"{type(erro).__name__}"
+        )
         return {"ok": True}
 
     log_insight(
@@ -2977,13 +3036,19 @@ async def receber_mensagem_whatsapp(
     try:
         mensagens = extrair_mensagens_whatsapp(payload)
     except Exception as erro:
-        log_insight(f"Erro ao extrair mensagens do payload WhatsApp: {erro}")
+        log_insight(
+            "Erro ao extrair mensagens do payload WhatsApp: "
+            f"{type(erro).__name__}"
+        )
         return {"ok": True}
 
     try:
         status_entrega = extrair_status_whatsapp(payload)
     except Exception as erro:
-        log_insight(f"Erro ao extrair status do payload WhatsApp: {erro}")
+        log_insight(
+            "Erro ao extrair status do payload WhatsApp: "
+            f"{type(erro).__name__}"
+        )
         status_entrega = []
 
     if not mensagens and not status_entrega:
@@ -2992,20 +3057,27 @@ async def receber_mensagem_whatsapp(
     for mensagem in mensagens:
         log_insight(
             "Mensagem WhatsApp extraida: "
-            f"remetente={mensagem.get('telefone')!r}, "
+            f"remetente={mascarar_telefone(mensagem.get('telefone'))}, "
             f"tipo={mensagem.get('tipo')!r}, "
-            f"message_id={mensagem.get('whatsapp_message_id')!r}"
+            "message_id="
+            f"{mascarar_identificador(mensagem.get('whatsapp_message_id'))}"
         )
 
     for item in status_entrega:
         erros = item.get("errors") or []
+        codigos_erro = [
+            str(erro.get("code"))
+            for erro in erros
+            if isinstance(erro, dict) and erro.get("code") is not None
+        ]
         log_insight(
             "Status WhatsApp recebido: "
-            f"message_id={item.get('message_id')!r}, "
+            f"message_id={mascarar_identificador(item.get('message_id'))}, "
             f"status={item.get('status')!r}, "
-            f"recipient_id={item.get('recipient_id')!r}, "
-            f"conversation_id={item.get('conversation_id')!r}, "
-            f"errors={json.dumps(erros, ensure_ascii=False, default=str)}"
+            f"recipient_id={mascarar_telefone(item.get('recipient_id'))}, "
+            "conversation_id="
+            f"{mascarar_identificador(item.get('conversation_id'))}, "
+            f"error_count={len(erros)}, error_codes={codigos_erro}"
         )
 
     if mensagens:
@@ -3023,26 +3095,43 @@ def listar_feedbacks(
     client = exigir_supabase()
     limite_seguro = max(1, min(limite, 500))
     empresa_id = dados["funcionario"]["empresa_id"]
-    resposta = (
-        client
-        .table("feedbacks")
-        .select(
-            "id,empresa_id,cliente_id,cliente,telefone,local_atendimento,mensagem,tipo,sentimento,categoria,"
-            "urgencia,resumo,resposta_sugerida,ia_modelo,ia_processado_em,ia_erro,origem,data"
-        )
-        .eq("empresa_id", empresa_id)
-        .order("data", desc=True)
-        .limit(limite_seguro)
-        .execute()
+    colunas_base = (
+        "id,empresa_id,cliente_id,cliente,telefone,local_atendimento,mensagem,"
+        "tipo,sentimento,categoria,urgencia,resumo,resposta_sugerida,ia_modelo,"
+        "ia_processado_em,ia_erro,origem,data"
     )
+    colunas_completas = (
+        f"{colunas_base},resumo_ia,cliente_precisa_retorno,transcricao_audio,"
+        "whatsapp_media_id,emocao,tags"
+    )
+
+    def consultar(colunas: str):
+        return (
+            client
+            .table("feedbacks")
+            .select(colunas)
+            .eq("empresa_id", empresa_id)
+            .order("data", desc=True)
+            .limit(limite_seguro)
+            .execute()
+        )
+
+    try:
+        resposta = consultar(colunas_completas)
+    except Exception as erro:
+        if not erro_indica_coluna_feedback_opcional(erro):
+            raise
+        resposta = consultar(colunas_base)
     return resposta.data or []
 
 
 @app.post("/feedback")
 def salvar_feedback_manual(
-    feedback: dict,
+    feedback: FeedbackPayload,
     dados: dict = Depends(usuario_autenticado),
 ):
+    if isinstance(feedback, BaseModel):
+        feedback = feedback.model_dump(exclude_none=True)
     mensagem = str(feedback.get("mensagem") or "").strip()
     if not mensagem:
         raise HTTPException(status_code=400, detail="Mensagem e obrigatoria")
@@ -3115,7 +3204,7 @@ def extrair_mensagens_whatsapp(payload: dict) -> list[dict]:
                 ):
                     log_insight(
                         "Mensagem WhatsApp ignorada por parecer enviada pelo proprio sistema: "
-                        f"message_id={message.get('id')!r}"
+                        f"message_id={mascarar_identificador(message.get('id'))}"
                     )
                     continue
                 tipo = message.get("type") or "desconhecido"

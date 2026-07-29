@@ -126,6 +126,9 @@ alter table public.feedbacks
 alter table public.feedbacks
   add column if not exists ia_erro text;
 
+alter table public.feedbacks
+  add column if not exists tags text[] default '{}';
+
 do $$
 begin
   if not exists (
@@ -285,3 +288,23 @@ create index if not exists idx_mensagens_programadas_status_agendada
 
 create index if not exists idx_whatsapp_envios_criado_em
   on public.whatsapp_envios (criado_em desc);
+
+-- =========================================================
+-- 7. Protecao das tabelas acessadas exclusivamente pelo backend
+-- =========================================================
+alter table public.clientes enable row level security;
+alter table public.whatsapp_sessoes enable row level security;
+alter table public.mensagens_programadas enable row level security;
+alter table public.whatsapp_envios enable row level security;
+
+revoke all on table public.clientes from anon, authenticated;
+revoke all on table public.whatsapp_sessoes from anon, authenticated;
+revoke all on table public.mensagens_programadas from anon, authenticated;
+revoke all on table public.whatsapp_envios from anon, authenticated;
+
+grant select, insert, update, delete
+  on public.clientes,
+     public.whatsapp_sessoes,
+     public.mensagens_programadas,
+     public.whatsapp_envios
+  to service_role;

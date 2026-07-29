@@ -83,6 +83,10 @@ window.loginUsuario = async function () {
       botao.disabled = true;
       botao.textContent = "Entrando...";
     }
+    window.mostrarCarregamentoGlobal?.(
+      "Validando o acesso. Se o servidor estiver inativo, esta primeira conexao pode levar alguns segundos.",
+      "Entrando no InSight"
+    );
     const resposta = await window.loginApi({ email, senha });
 
     if (document.getElementById("remember")?.checked) {
@@ -104,6 +108,7 @@ window.loginUsuario = async function () {
     const senhaCampo = document.getElementById("passInput");
     if (senhaCampo) senhaCampo.value = "";
   } finally {
+    window.ocultarCarregamentoGlobal?.();
     if (botao) {
       botao.disabled = false;
       botao.textContent = "Entrar no sistema";

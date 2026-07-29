@@ -18,7 +18,7 @@ Este guia prepara a publicação sem incluir segredos no repositório ou no fron
 2. Inicie o backend no PowerShell:
 
 ```powershell
-Set-Location "C:\Users\KAIKY\OneDrive\Documentos\insight tcc\projeto_InSight_extracted\projeto_InSight\backend"
+Set-Location backend
 .\venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8010
 ```
 
@@ -39,7 +39,7 @@ http://127.0.0.1:8010/docs
 6. Execute os testes:
 
 ```powershell
-Set-Location "C:\Users\KAIKY\OneDrive\Documentos\insight tcc\projeto_InSight_extracted\projeto_InSight"
+Set-Location <raiz-do-repositorio>
 .\backend\venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py" -v
 ```
 
@@ -184,7 +184,7 @@ Não altere `LOCAL_API_URL`. Em `localhost` ou `127.0.0.1`, o frontend usa `http
 Regere o pacote:
 
 ```powershell
-Set-Location "C:\Users\KAIKY\OneDrive\Documentos\insight tcc\projeto_InSight_extracted\projeto_InSight"
+Set-Location <raiz-do-repositorio>
 .\scripts\gerar_deploy_frontend.ps1
 ```
 
@@ -197,7 +197,7 @@ Se o script avisar que o placeholder permanece, não publique ainda. O desenvolv
 Arraste exatamente esta pasta para o Netlify:
 
 ```text
-C:\Users\KAIKY\OneDrive\Documentos\insight tcc\projeto_InSight_extracted\projeto_InSight\deploy\frontend
+deploy\frontend
 ```
 
 1. Entre no Netlify.

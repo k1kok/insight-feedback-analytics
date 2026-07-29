@@ -4056,6 +4056,65 @@ body.dark-mode #app .idea-card {
   box-shadow: none;
 }
 
+.app-loading-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 5000;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(15, 23, 42, .52);
+  backdrop-filter: blur(5px);
+}
+
+.app-loading-overlay[hidden] {
+  display: none;
+}
+
+.app-loading-card {
+  width: min(460px, 100%);
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 22px;
+  border: 1px solid rgba(255, 255, 255, .22);
+  border-radius: 18px;
+  background: var(--proto-card, #fff);
+  color: var(--proto-text, #172033);
+  box-shadow: 0 24px 60px rgba(15, 23, 42, .28);
+}
+
+.app-loading-card strong {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 1rem;
+}
+
+.app-loading-card p {
+  margin: 0;
+  color: var(--proto-muted, #667085);
+  font-size: .9rem;
+  line-height: 1.5;
+}
+
+.app-loading-spinner {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border: 3px solid rgba(124, 58, 237, .18);
+  border-top-color: #7c3aed;
+  border-radius: 50%;
+  animation: insight-loading-spin .8s linear infinite;
+}
+
+@keyframes insight-loading-spin {
+  to { transform: rotate(360deg); }
+}
+
+body.app-loading-active {
+  overflow: hidden;
+}
+
 @media (max-width: 1180px) {
   #app .dashboard-wrapper {
     grid-template-columns: minmax(0, 1fr);

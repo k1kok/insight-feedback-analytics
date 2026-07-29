@@ -137,6 +137,25 @@ window.toast = function (mensagem, tipo = "ok") {
   window.setTimeout(() => item.remove(), 3200);
 }
 
+window.mostrarCarregamentoGlobal = function (
+  mensagem = "O primeiro acesso pode levar alguns segundos enquanto o servidor inicia.",
+  titulo = "Conectando ao InSight"
+) {
+  const overlay = document.getElementById("appLoadingOverlay");
+  const tituloElemento = document.getElementById("appLoadingTitle");
+  const mensagemElemento = document.getElementById("appLoadingMessage");
+  if (!overlay) return;
+  if (tituloElemento) tituloElemento.textContent = titulo;
+  if (mensagemElemento) mensagemElemento.textContent = mensagem;
+  overlay.hidden = false;
+  document.body.classList.add("app-loading-active");
+};
+
+window.ocultarCarregamentoGlobal = function () {
+  document.getElementById("appLoadingOverlay")?.setAttribute("hidden", "");
+  document.body.classList.remove("app-loading-active");
+};
+
 window.definirTexto = function (id, valor) {
   const elemento = document.getElementById(id);
   if (elemento) elemento.textContent = valor;
@@ -212,7 +231,18 @@ async function inicializarAplicacao() {
   configurarFiltrosDashboard();
   configurarMenuPainel();
   verificarStatusBackend();
-  const possuiSessao = await window.restaurarSessaoApi();
+  const sessaoLocalPresente = Boolean(localStorage.getItem("insightAccessToken"));
+  if (sessaoLocalPresente) {
+    mostrarCarregamentoGlobal(
+      "Validando sua sessao. Em hospedagens gratuitas, o servidor pode levar um pouco mais para despertar."
+    );
+  }
+  let possuiSessao = false;
+  try {
+    possuiSessao = await window.restaurarSessaoApi();
+  } finally {
+    ocultarCarregamentoGlobal();
+  }
   if (possuiSessao) {
     await atualizarInterfaceFuncionario();
     await carregarFeedbacks();

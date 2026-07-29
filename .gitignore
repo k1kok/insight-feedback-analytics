@@ -17,6 +17,8 @@ venv/
 .ruff_cache/
 .coverage
 htmlcov/
+coverage.xml
+test-results/
 
 *.log
 *.tmp
@@ -29,9 +31,11 @@ htmlcov/
 *.rar
 *.7z
 frontend-backup-*/
+.local-backups/
 
 .vscode/
 .idea/
+node_modules/
 .DS_Store
 Thumbs.db
 desktop.ini

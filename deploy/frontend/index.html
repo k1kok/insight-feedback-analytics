@@ -10,6 +10,15 @@
 </head>
     <body>
   <div id="toast"></div>
+  <div id="appLoadingOverlay" class="app-loading-overlay" role="status" aria-live="polite" hidden>
+    <div class="app-loading-card">
+      <span class="app-loading-spinner" aria-hidden="true"></span>
+      <div>
+        <strong id="appLoadingTitle">Conectando ao InSight</strong>
+        <p id="appLoadingMessage">O primeiro acesso pode levar alguns segundos enquanto o servidor inicia.</p>
+      </div>
+    </div>
+  </div>
 
   <main id="landing" class="page active">
     <nav class="landing-nav">
