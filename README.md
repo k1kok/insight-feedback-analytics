@@ -262,15 +262,24 @@ Veja detalhes em [docs/SEGURANCA.md](docs/SEGURANCA.md).
 
 O InSight foi desenvolvido como Trabalho de Conclusão de Curso do curso Técnico em Informática para Internet, com desenvolvimento e colaboração na construção do projeto.
 
-### Kaiky
+### Kaiky bruno martins
+
+**Função:** Desenvolvedor Full Stack e responsável técnico pelo projeto.
+
+Atuação no desenvolvimento do frontend e backend, integração com banco
+de dados e APIs externas, autenticação, análise de feedbacks com
+inteligência artificial, testes, correções e preparação do sistema para
+publicação e portfólio.
 
 GitHub: [@k1kok](https://github.com/k1kok)
 
-Kaiky é o responsável pela manutenção deste repositório e por sua apresentação como portfólio.
+###  Ana lucia pereira
 
-### Segunda pessoa autora — nome a informar
+**Função:** Designer de Interface e colaborador(a) de Frontend.
 
-GitHub: usuário a informar, caso exista.
+Atuação na prototipagem e definição do design inicial do InSight, contribuindo para a estrutura visual, organização das telas e experiência do usuário, além de colaborar na implementação e nos ajustes do frontend.
+
+GitHub: [@Ana-Lucia-Pereira](https://github.com/Ana-Lucia-Pereira)
 
 ## Licença
 
