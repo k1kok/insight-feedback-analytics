@@ -8,7 +8,7 @@
 
 InSight é uma plataforma web para centralização, classificação e monitoramento de feedbacks de clientes. O sistema utiliza inteligência artificial para identificar sentimentos, organiza dados por empresa e apresenta métricas em um dashboard interativo.
 
-O projeto foi desenvolvido como trabalho acadêmico e evoluído para demonstrar competências de desenvolvimento full stack, integração de APIs, segurança de aplicações, modelagem de dados e testes automatizados.
+O projeto foi desenvolvido em colaboração como Trabalho de Conclusão de Curso do curso Técnico em Informática para Internet e organizado neste repositório como portfólio técnico.
 
 ## Problema resolvido
 
@@ -44,23 +44,55 @@ Feedbacks chegam por canais diferentes e normalmente ficam dispersos, o que difi
 | E-mail | Brevo API e SMTP/STARTTLS |
 | Testes | `unittest`, mocks, TestClient e Node.js para validações JavaScript |
 
-## Screenshots
+## Demonstração
 
-As imagens abaixo foram capturadas na execução local e revisadas para não expor dados pessoais ou credenciais. O roteiro para produzir as telas autenticadas com um ambiente fictício separado está em [screenshots/README.md](screenshots/README.md).
+As telas abaixo foram registradas durante a execução do sistema. A relação completa das imagens está em [screenshots/README.md](screenshots/README.md).
 
-### Landing page
+### Dashboard e comparativo mensal
+
+![Dashboard e análise mensal do InSight](screenshots/07-dashboard.png)
+
+O painel reúne indicadores de volume, distribuição de sentimentos, evolução por período, ações recomendadas e um resumo comparativo do mês selecionado.
+
+### Gerenciamento de feedbacks
+
+![Gerenciamento de feedbacks do InSight](screenshots/08-feedbacks.png)
+
+Os feedbacks são organizados por sentimento, status, canal, categoria e prioridade, com filtros e acesso às ações de análise e resposta.
+
+### Análise com inteligência artificial
+
+![Detalhes e análise de feedback pela IA](screenshots/09-detalhe-feedback.png)
+
+A visualização detalhada apresenta a mensagem recebida, sua classificação, prioridade e o resumo produzido pela integração de IA ou pelo fallback identificado pelo sistema.
+
+### Histórico de mensagens
+
+![Histórico de mensagens do InSight](screenshots/10-Historico.png)
+
+O histórico permite localizar registros por cliente, telefone ou conteúdo e acompanhar o status do atendimento.
+
+### Painel de controle
+
+![Painel de controle do InSight](screenshots/11-painel-de-controle.png)
+
+O painel operacional mostra o estado observado das integrações no ambiente da captura, feedbacks urgentes e um espaço para registrar próximos passos da equipe.
+
+### Acesso ao sistema
 
 ![Landing page do InSight](screenshots/01-landing-page.png)
 
-### Login
+A landing page apresenta o fluxo de avaliação para o cliente e o acesso reservado aos funcionários.
 
 ![Login do InSight](screenshots/02-login.png)
 
-### Responsividade
+O login utiliza o fluxo de autenticação configurado com Supabase Auth. Também existem telas de cadastro, recuperação e redefinição de senha documentadas na pasta de screenshots.
 
-<img src="screenshots/03-landing-mobile.png" alt="Landing page do InSight em tela móvel" width="390">
+### Versão responsiva
 
-Dashboard, feedbacks e análise por IA não são apresentados como capturas validadas nesta versão porque exigem um Supabase local ou separado com usuário e dados totalmente fictícios.
+![Landing page responsiva do InSight](screenshots/03-landing-mobile.png)
+
+A interface pública também foi preparada para navegação em telas menores.
 
 ## Estrutura
 
@@ -206,7 +238,7 @@ Veja detalhes em [docs/SEGURANCA.md](docs/SEGURANCA.md).
 - A análise de áudio depende do acesso à mídia da Meta, Gemini e FFmpeg.
 - O cadastro por e-mail depende do schema do Supabase e de Brevo/SMTP.
 - O frontend usa JavaScript sem framework e mantém parte da navegação em uma página única.
-- Capturas autenticadas exigem um ambiente local com dados inteiramente fictícios.
+- As telas internas exibidas representam o estado do ambiente usado nas capturas, não uma garantia de disponibilidade contínua das integrações externas.
 
 ## Próximas melhorias
 
@@ -226,12 +258,19 @@ Veja detalhes em [docs/SEGURANCA.md](docs/SEGURANCA.md).
 - [Textos para portfólio e entrevistas](docs/PORTFOLIO.md)
 - [Auditoria inicial](docs/AUDITORIA_INICIAL.md)
 
-## Autor
+## Autores
 
-Desenvolvido por **Kaiky**.
+O InSight foi desenvolvido como Trabalho de Conclusão de Curso do curso Técnico em Informática para Internet, com desenvolvimento e colaboração na construção do projeto.
 
-- GitHub: [@k1kok](https://github.com/k1kok)
-- Repositório sugerido: `insight-feedback-analytics`
+### Kaiky
+
+GitHub: [@k1kok](https://github.com/k1kok)
+
+Kaiky é o responsável pela manutenção deste repositório e por sua apresentação como portfólio.
+
+### Segunda pessoa autora — nome a informar
+
+GitHub: usuário a informar, caso exista.
 
 ## Licença
 
