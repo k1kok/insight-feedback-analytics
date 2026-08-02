@@ -134,7 +134,7 @@ A interface pública também foi preparada para navegação em telas menores.
 No PowerShell:
 
 ```powershell
-git clone <URL_DO_SEU_REPOSITORIO>
+git clone https://github.com/k1kok/insight-feedback-analytics.git
 cd insight-feedback-analytics
 python -m venv backend/venv
 backend\venv\Scripts\Activate.ps1
